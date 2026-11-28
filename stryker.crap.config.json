@@ -40,7 +40,8 @@
         "lib/spec-tree.ts",
         "lib/add-days.ts",
         "lib/worksheet-pdf-layout.ts",
-        "lib/final-report-sections.ts"
+        "lib/final-report-sections.ts",
+        "lib/kano-brief-analysis.ts"
     ],
     "ignorePatterns": [
         ".claude/**",
