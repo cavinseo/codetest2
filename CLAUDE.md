@@ -8,8 +8,12 @@
 ## 검증 게이트 (스킬의 "게이트" 자리)
 
 ```sh
-npx tsc --noEmit && npx vitest run && npx next lint
+npx tsc --noEmit && npx vitest run && npx next lint && npx eslint .
 ```
+
+- `npx eslint .` 는 CI(`npm run lint`)와 같은 검사다. `next lint` 는 `tests/` 등을
+  보지 않아, 로컬 게이트가 통과한 PR 이 CI 에서 `tests/worksheet-pdf-download.test.ts`
+  의 `react/no-children-prop` 으로 실패했다(2026-11-30). 둘 다 돌린다.
 
 - 신규 순수 모듈에는 `npx stryker run stryker.crap.config.json --mutate <파일>`을
   추가로 요구할 수 있다 — mutation score 100%가 기준.
@@ -48,7 +52,7 @@ npx tsc --noEmit && npx vitest run && npx next lint
 - 계획서는 체크박스(`- [ ]`)로 Step을 추적한다. 완료 시 `- [x]`로 갱신해 코드와
   함께 커밋한다.
 - 각 Task 완료 기준: `npx tsc --noEmit` 통과 + `npx vitest run` 전체 통과 +
-  (해당 시) `npx next lint` 통과.
+  (해당 시) `npx next lint` 와 `npx eslint .` 통과.
 
 ## 결과 보고서 관례
 
