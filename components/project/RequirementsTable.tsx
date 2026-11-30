@@ -27,6 +27,9 @@ interface RequirementsTableProps {
     onDirtyChange?: (dirty: boolean) => void;
 }
 
+// AI 자동생성은 사용자 요청으로 막아 두었다(2026-11-30). 다시 열 때는 이 값만 true 로 바꾸면 된다.
+const AI_GENERATE_ENABLED: boolean = false;
+
 // 카테고리별 색상 팔레트 (최대 10개 순환)
 const CATEGORY_COLORS = [
     { bg: 'bg-blue-500/15', text: 'text-blue-300', border: 'border-blue-500/25' },
@@ -501,14 +504,16 @@ export default function RequirementsTable({ projectId, onDirtyChange }: Requirem
                         {isUploadingExcel ? '업로드 중...' : '엑셀 업로드'}
                     </label>
 
-                    {/* AI 자동생성 버튼 및 메뉴 */}
+                    {/* AI 자동생성 버튼 및 메뉴 — 기능을 잠시 막아 두었다. 생성 로직은 다시 켤 때를 위해 남기고,
+                        hover 드롭다운도 함께 숨겨야 메뉴 항목으로 우회 실행되지 않는다. */}
                     <div className="relative group">
                         <button
                             onClick={() => generateFromAttributes('append')}
-                            disabled={isSaving}
-                            className="btn-secondary text-sm flex items-center gap-1.5 bg-gradient-to-r from-indigo-500/10 to-purple-500/10 hover:from-indigo-500/20 hover:to-purple-500/20 border-indigo-500/30 text-indigo-300"
+                            disabled={!AI_GENERATE_ENABLED || isSaving}
+                            title={AI_GENERATE_ENABLED ? undefined : '현재 사용할 수 없는 기능입니다.'}
+                            className="btn-secondary text-sm flex items-center gap-1.5 bg-gradient-to-r from-indigo-500/10 to-purple-500/10 hover:from-indigo-500/20 hover:to-purple-500/20 border-indigo-500/30 text-indigo-300 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:from-indigo-500/10 disabled:hover:to-purple-500/10"
                         >
-                            <span className="animate-pulse">✨</span>
+                            <span className={AI_GENERATE_ENABLED ? 'animate-pulse' : undefined}>✨</span>
                             AI 자동생성
                             <svg className="w-3.5 h-3.5 ml-0.5 opacity-50" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
@@ -516,7 +521,7 @@ export default function RequirementsTable({ projectId, onDirtyChange }: Requirem
                         </button>
 
                         {/* 드롭다운 메뉴 (기존 데이터가 있을 때) */}
-                        {requirements.length > 0 && (
+                        {AI_GENERATE_ENABLED && requirements.length > 0 && (
                             <div className="absolute right-0 top-full mt-2 w-48 py-2 bg-[#1a1c1e] border border-white/[0.08] rounded-xl shadow-2xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-50">
                                 <button
                                     onClick={() => generateFromAttributes('append')}
