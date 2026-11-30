@@ -144,3 +144,13 @@ it('접은 뒤 내용이 있는 데이터를 불러오면 펼치고 마지막 �
     expect(container.contains(input)).toBe(true);
     expect(button('세세부기능 접기').disabled).toBe(false);
 });
+
+it('AI 에이전트 탭은 막혀 있어 눌러도 수동 조작 화면에 머문다', async () => {
+    await mount();
+    const agentTab = button('AI 에이전트');
+    expect(agentTab.disabled).toBe(true);
+    expect(agentTab.title).toBe('현재 사용할 수 없는 기능입니다.');
+    await click('AI 에이전트');
+    expect(container.textContent).not.toContain('AI 에이전트 열기');
+    expect(button('세세부기능 접기')).toBeTruthy();
+});

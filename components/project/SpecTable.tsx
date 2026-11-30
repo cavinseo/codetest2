@@ -44,6 +44,9 @@ interface FlatSpecRow {
     technology: string;
 }
 
+// AI 에이전트는 사용자 요청으로 막아 두었다(2026-12-01). 다시 열 때는 이 값만 true 로 바꾸면 된다.
+const AI_AGENT_ENABLED: boolean = false;
+
 export default function SpecTable({ projectId, onSaved }: SpecTableProps) {
     const templateDownloadUrl = `/api/projects/${projectId}/import/template?sheet=spec`;
     const [project, setProject] = useState<ProjectData | null>(null);
@@ -524,9 +527,13 @@ export default function SpecTable({ projectId, onSaved }: SpecTableProps) {
                     >
                         수동 조작 모드
                     </button>
+                    {/* AI 에이전트는 사용자 요청으로 막아 두었다. 이 탭이 생성 팝업의 유일한 입구라 탭만 막으면 된다. */}
                     <button
+                        type="button"
                         onClick={() => setActiveMode('auto')}
-                        className={`px-5 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 ${activeMode === 'auto'
+                        disabled={!AI_AGENT_ENABLED}
+                        title={AI_AGENT_ENABLED ? undefined : '현재 사용할 수 없는 기능입니다.'}
+                        className={`px-5 py-2.5 rounded-lg text-sm font-medium transition-all duration-200 disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:text-gray-400 ${activeMode === 'auto'
                             ? 'bg-accent-600/20 text-white border border-accent-500/25'
                             : 'text-gray-400 hover:text-white'
                             }`}
