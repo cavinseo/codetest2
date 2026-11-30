@@ -423,7 +423,7 @@ export default function SpecTable({ projectId, onSaved }: SpecTableProps) {
                 showToast={showToast}
             />
             {canUseFunctionAnalysisAssistant && <FunctionAnalysisAssistant key={projectId}
-                open={showFunctionAnalysisAssistant} project={project} existingRows={rows}
+                open={showFunctionAnalysisAssistant} projectId={projectId} project={project} existingRows={rows}
                 onClose={() => setShowFunctionAnalysisAssistant(false)} />}
             <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
                 <div>

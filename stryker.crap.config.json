@@ -41,7 +41,8 @@
         "lib/add-days.ts",
         "lib/worksheet-pdf-layout.ts",
         "lib/final-report-sections.ts",
-        "lib/kano-brief-analysis.ts"
+        "lib/kano-brief-analysis.ts",
+        "lib/function-analysis-prompt.ts"
     ],
     "ignorePatterns": [
         ".claude/**",
