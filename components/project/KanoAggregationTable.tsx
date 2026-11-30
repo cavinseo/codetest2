@@ -5,7 +5,6 @@ import type { KanoQuestionableSummary } from '@/lib/kano-questionable-summary';
 import { useState } from 'react';
 import HeaderToast from '@/components/HeaderToast';
 import { useUnsavedWorksheet } from './useUnsavedWorksheet';
-import KanoBriefAnalysisDialog from './KanoBriefAnalysisDialog';
 
 interface AnalysisResult {
     requirementId: string;
@@ -153,13 +152,6 @@ export default function KanoAggregationTable({ analysis, projectId, onWeightsSav
         }
     };
 
-    // 간략분석은 화면에 보이는 집계 건수만으로 계산한다. 가중치(kanoWeight)는 산출 기준이 다른 열이라 쓰지 않는다.
-    const briefRows = analysis.map((item, idx) => ({
-        requirementId: item.requirementId,
-        name: item.requirementName || `요구사항 ${idx + 1}`,
-        counts: { A: item.aggregated.A, O: item.aggregated.O, M: item.aggregated.M, I: item.aggregated.I, R: item.aggregated.R, Q: item.aggregated.Q },
-    }));
-
     return (
         <div className="space-y-6">
             {toast && <HeaderToast message={toast.message} type={toast.type} />}
@@ -172,10 +164,7 @@ export default function KanoAggregationTable({ analysis, projectId, onWeightsSav
                 </div>
             )}
             <div className="flex flex-col gap-3 mb-4 lg:flex-row lg:items-center lg:justify-between">
-                <div className="flex flex-wrap items-center gap-3">
-                    <h3 className="text-xl font-bold text-white">KANO분석 집계표</h3>
-                    <KanoBriefAnalysisDialog rows={briefRows} />
-                </div>
+                <h3 className="text-xl font-bold text-white">KANO분석 집계표</h3>
                 <div className="flex flex-wrap gap-4 text-xs">
                     <div className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-emerald-500" /><span className="text-gray-400">매력적(A)</span></div>
                     <div className="flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-blue-500" /><span className="text-gray-400">일원적(O)</span></div>

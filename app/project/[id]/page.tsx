@@ -28,6 +28,7 @@ import AssetsTable from '@/components/project/AssetsTable';
 import FundingTable from '@/components/project/FundingTable';
 import KanoSatisfactionGraph from '@/components/project/KanoSatisfactionGraph';
 import KanoAggregationTable from '@/components/project/KanoAggregationTable';
+import KanoBriefAnalysisDialog, { toKanoBriefRows } from '@/components/project/KanoBriefAnalysisDialog';
 import { useRouter } from 'next/navigation';
 import { isProjectWriteRole } from '@/lib/project-roles';
 import { useProjectOverviewEditor } from '@/components/project/useProjectOverviewEditor';
@@ -321,9 +322,6 @@ export function ProjectDetailWorkspace({ initialTab }: { initialTab: string }) {
             </div>
         ) : kanoAnalysis ? (
             <div className="space-y-6">
-                <div className="flex items-center justify-between">
-                    <h2 className="text-2xl font-display font-bold text-white">TIMKO/만족계수 그래프</h2>
-                </div>
                 {(() => {
                     const analysis = kanoAnalysis.requirements.map((r: any) => ({
                         ...r,
@@ -332,6 +330,11 @@ export function ProjectDetailWorkspace({ initialTab }: { initialTab: string }) {
 
                     return (
                         <>
+                            {/* 간략분석결과는 그래프 아래 집계표까지 내려가지 않아도 열 수 있게 제목줄에 둔다. */}
+                            <div className="flex flex-wrap items-center gap-3">
+                                <h2 className="text-2xl font-display font-bold text-white">TIMKO/만족계수 그래프</h2>
+                                <KanoBriefAnalysisDialog rows={toKanoBriefRows(analysis)} />
+                            </div>
                             <KanoSatisfactionGraph analysis={analysis} />
                             <KanoAggregationTable
                                 projectId={canEditKanoAnalysis ? projectId : undefined}

@@ -1,5 +1,5 @@
 'use client';
-// WS-7 집계표 위에서 '간략분석결과'를 팝업으로 보여 준다.
+// WS-7 화면 제목줄에서 '간략분석결과'를 팝업으로 보여 준다(그래프 아래 집계표까지 내려가지 않아도 열 수 있게).
 // 표를 보며 바로 대조할 수 있게 같은 번호를 쓰고, 캡처·PDF 에는 버튼이 찍히지 않게 한다.
 import { useMemo, useRef } from 'react';
 import { analyzeKanoBrief, KANO_LABELS, type KanoBriefInput, type KanoBriefItem, type MvpTier } from '@/lib/kano-brief-analysis';
@@ -23,6 +23,20 @@ const TIER_LABELS: Record<'standard' | 'fallback', Record<MvpTier, { title: stri
 };
 
 const format = (value: number) => value.toFixed(2);
+
+// 간략분석은 화면에 보이는 집계 건수만으로 계산한다. 가중치(kanoWeight)는 산출 기준이 다른 열이라 쓰지 않는다.
+// 번호는 집계표 No 와 같은 순서여야 대조가 되므로 analysis 순서를 그대로 따른다.
+export function toKanoBriefRows(analysis: Array<{
+    requirementId: string;
+    requirementName?: string;
+    aggregated: KanoBriefInput['counts'];
+}>): KanoBriefInput[] {
+    return analysis.map((item, idx) => ({
+        requirementId: item.requirementId,
+        name: item.requirementName || `요구사항 ${idx + 1}`,
+        counts: { A: item.aggregated.A, O: item.aggregated.O, M: item.aggregated.M, I: item.aggregated.I, R: item.aggregated.R, Q: item.aggregated.Q },
+    }));
+}
 
 function kanoText(item: KanoBriefItem) {
     const label = `${KANO_LABELS[item.kano]}(${item.kano})`;
