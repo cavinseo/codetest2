@@ -59,6 +59,26 @@ export function planWorksheetPdfPages(widthPx: number, heightPx: number, pixelRa
     return { pageWidth, pageHeight, margin: PDF_MARGIN_PT, drawWidth, drawHeight, imageYs };
 }
 
+/** 머리글 글자는 화면 12px(9pt)로 그린다. 위 여백(10mm) 안에 들어가 본문 그림을 가리지 않는다. */
+export const PDF_HEADER_CSS_PX = 12;
+
+/** 쪽 왼쪽 위에 찍을 작성자·아이템명 머리글. 둘 다 비면 머리글을 두지 않는다. */
+export function worksheetPdfHeaderText(author: string | null | undefined, item: string | null | undefined): string | null {
+    const parts = ([['작성자', author], ['아이템', item]] as const)
+        .flatMap(([label, value]) => value?.trim() ? [`${label}: ${value.trim()}`] : []);
+    return parts.length ? parts.join('  |  ') : null;
+}
+
+/** 머리글 그림을 위 여백 가운데 높이, 본문 왼쪽 선에 맞춘다. 본문 폭보다 길면 폭에 맞춰 줄인다. */
+export function placeWorksheetPdfHeader(plan: Pick<WorksheetPdfPlan, 'pageWidth' | 'pageHeight' | 'margin'>, widthPx: number, heightPx: number, pixelRatio: number) {
+    const naturalWidth = widthPx / pixelRatio * PT_PER_CSS_PX;
+    const naturalHeight = heightPx / pixelRatio * PT_PER_CSS_PX;
+    const scale = Math.min(1, (plan.pageWidth - plan.margin * 2) / naturalWidth);
+    const width = naturalWidth * scale;
+    const height = naturalHeight * scale;
+    return { x: plan.margin, y: plan.pageHeight - (plan.margin + height) / 2, width, height };
+}
+
 export function worksheetPdfFileName(stem: string): string {
     return `${stem}.pdf`;
 }

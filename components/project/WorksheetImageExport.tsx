@@ -4,6 +4,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { captureWorksheetNode, downloadWorksheetImage, waitForWorksheetReady } from '@/lib/worksheet-capture';
 import { isWorksheetPdfEnabled, worksheetPdfFileName } from '@/lib/worksheet-pdf-layout';
 import { createWorksheetPdf } from '@/lib/worksheet-pdf';
+import { loadWorksheetPdfHeader } from '@/lib/worksheet-pdf-header';
 import { kanoSurveyFileNameStem } from '@/lib/kano-survey-document';
 import { downloadBlobAsFile } from '@/lib/file-download';
 import WorksheetExcelDownload from './WorksheetExcelDownload';
@@ -38,7 +39,11 @@ export default function WorksheetImageExport({ title, projectId, worksheetId, ch
             await waitForWorksheetReady(node, title);
             const image = await captureWorksheetNode(node.querySelector('main') ?? node);
             if (format === 'png') downloadWorksheetImage(title, image.pngDataUrl);
-            else downloadBlobAsFile(await createWorksheetPdf(image), worksheetPdfFileName(kanoSurveyFileNameStem(title)));
+            else {
+                // PDF 버튼은 projectId 가 있을 때만 보이므로 여기서 projectId 는 항상 있다.
+                const header = await loadWorksheetPdfHeader(projectId!);
+                downloadBlobAsFile(await createWorksheetPdf(image, 2, header), worksheetPdfFileName(kanoSurveyFileNameStem(title)));
+            }
         } catch (cause) {
             const fallback = format === 'png' ? '그림을 만들지 못했습니다. 다시 시도해 주세요.' : 'PDF를 만들지 못했습니다. 다시 시도해 주세요.';
             setError(cause instanceof Error ? cause.message : fallback);

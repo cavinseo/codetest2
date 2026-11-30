@@ -3,9 +3,12 @@ import {
     A4_PT,
     PDF_MARGIN_PT,
     WORKSHEET_PDF_IDS,
+    PDF_HEADER_CSS_PX,
     isWorksheetPdfEnabled,
+    placeWorksheetPdfHeader,
     planWorksheetPdfPages,
     worksheetPdfFileName,
+    worksheetPdfHeaderText,
 } from '../lib/worksheet-pdf-layout';
 
 const PORTRAIT_BODY = { width: 595.28 - 56.7, height: 841.89 - 56.7 };
@@ -90,5 +93,47 @@ describe('planWorksheetPdfPages', () => {
 describe('worksheetPdfFileName', () => {
     it('파일 이름에 pdf 확장자를 붙인다', () => {
         expect(worksheetPdfFileName('WS-2 AS-IS 스펙표')).toBe('WS-2 AS-IS 스펙표.pdf');
+    });
+});
+
+describe('worksheetPdfHeaderText', () => {
+    it('작성자와 아이템명을 앞뒤 공백 없이 한 줄로 잇는다', () => {
+        expect(worksheetPdfHeaderText(' 홍길동 ', ' 회복 관리 서비스 ')).toBe('작성자: 홍길동  |  아이템: 회복 관리 서비스');
+    });
+
+    it('빈 값은 빼고, 둘 다 비면 머리글을 두지 않는다', () => {
+        expect(worksheetPdfHeaderText(null, '회복 관리')).toBe('아이템: 회복 관리');
+        expect(worksheetPdfHeaderText('홍길동', '  ')).toBe('작성자: 홍길동');
+        expect(worksheetPdfHeaderText(undefined, '')).toBeNull();
+    });
+
+    it('머리글 글자는 화면 12px 이다', () => {
+        expect(PDF_HEADER_CSS_PX).toBe(12);
+    });
+});
+
+describe('placeWorksheetPdfHeader', () => {
+    const portrait = { pageWidth: A4_PT.width, pageHeight: A4_PT.height, margin: PDF_MARGIN_PT };
+
+    it('본문 왼쪽 선에 맞추고 위 여백 가운데 높이에 둔다', () => {
+        // 300×50px, 배율 3 → 75×12.5pt.
+        const box = placeWorksheetPdfHeader(portrait, 300, 50, 3);
+        expect(box.x).toBe(PDF_MARGIN_PT);
+        expect(box.width).toBeCloseTo(75, 6);
+        expect(box.height).toBeCloseTo(12.5, 6);
+        expect(box.y).toBeCloseTo(A4_PT.height - (PDF_MARGIN_PT + 12.5) / 2, 6);
+        expect(box.y + box.height).toBeLessThan(A4_PT.height);
+        expect(box.y).toBeGreaterThan(A4_PT.height - PDF_MARGIN_PT);
+    });
+
+    it('본문 폭보다 길면 폭에 맞춰 가로세로를 함께 줄인다', () => {
+        // 5000×60px, 배율 2 → 1875×22.5pt 를 본문 폭에 맞춘다.
+        const box = placeWorksheetPdfHeader(portrait, 5000, 60, 2);
+        expect(box.width).toBeCloseTo(PORTRAIT_BODY.width, 6);
+        expect(box.height).toBeCloseTo(22.5 * PORTRAIT_BODY.width / 1875, 6);
+    });
+
+    it('본문 폭보다 좁으면 키우지 않는다', () => {
+        expect(placeWorksheetPdfHeader(portrait, 200, 40, 2)).toMatchObject({ width: 75, height: 15 });
     });
 });

@@ -3,14 +3,16 @@
 import { act, createElement, type ComponentProps } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
-import { PDFDocument } from 'pdf-lib';
+import { PDFDict, PDFDocument, PDFName } from 'pdf-lib';
 import { toCanvas } from 'html-to-image';
 import WorksheetImageExport from '../components/project/WorksheetImageExport';
 import { createWorksheetPdf } from '../lib/worksheet-pdf';
 import { downloadBlobAsFile } from '../lib/file-download';
+import { loadWorksheetPdfHeader } from '../lib/worksheet-pdf-header';
 
 vi.mock('html-to-image', () => ({ toCanvas: vi.fn() }));
 vi.mock('../lib/file-download', () => ({ downloadBlobAsFile: vi.fn() }));
+vi.mock('../lib/worksheet-pdf-header', () => ({ loadWorksheetPdfHeader: vi.fn(async () => null) }));
 vi.mock('../lib/worksheet-pdf', async importOriginal => {
     const actual = await importOriginal<typeof import('../lib/worksheet-pdf')>();
     return { createWorksheetPdf: vi.fn(actual.createWorksheetPdf) };
@@ -38,11 +40,15 @@ function pdfButton(container: HTMLElement) {
 it('허용된 워크시트에서 PDF 버튼을 누르면 캡처 그림으로 PDF 를 만들어 내려받는다', async () => {
     vi.mocked(toCanvas).mockResolvedValue({ width: 200, height: 100, toDataURL: () => ONE_PIXEL_PNG } as HTMLCanvasElement);
     vi.stubGlobal('fetch', vi.fn());
+    const header = { pngDataUrl: ONE_PIXEL_PNG, widthPx: 300, heightPx: 50, pixelRatio: 3 };
+    vi.mocked(loadWorksheetPdfHeader).mockResolvedValueOnce(header);
     const { container, unmount } = await renderExport({ worksheetId: 'spec', projectId: 'p1' });
     const button = pdfButton(container)!;
     expect(button.getAttribute('aria-label')).toBe('WS-2 스펙 PDF 다운로드');
     await act(async () => button.click());
-    expect(createWorksheetPdf).toHaveBeenCalledWith({ pngDataUrl: ONE_PIXEL_PNG, widthPx: 200, heightPx: 100 });
+    // 작성자·아이템명 머리글은 그 프로젝트 개요에서 읽어 PDF 에 넘긴다.
+    expect(loadWorksheetPdfHeader).toHaveBeenCalledWith('p1');
+    expect(createWorksheetPdf).toHaveBeenCalledWith({ pngDataUrl: ONE_PIXEL_PNG, widthPx: 200, heightPx: 100 }, 2, header);
     expect(downloadBlobAsFile).toHaveBeenCalledOnce();
     const [blob, fileName] = vi.mocked(downloadBlobAsFile).mock.calls[0];
     expect(fileName).toBe('WS-2 스펙.pdf');
@@ -83,4 +89,21 @@ it('긴 그림은 A4 여러 쪽으로 나누고 그림은 한 번만 넣는다',
     expect(pdf.getPage(0).getSize()).toEqual({ width: 595.28, height: 841.89 });
     const images = pdf.context.enumerateIndirectObjects().filter(([, object]) => String((object as { dict?: { get: (key: unknown) => unknown } }).dict?.get?.(pdf.context.obj('Subtype'))) === '/Image');
     expect(images).toHaveLength(1);
+});
+
+it('머리글이 있으면 그림은 한 번만 넣고 모든 쪽에서 본문과 함께 참조한다', async () => {
+    const blob = await createWorksheetPdf({ pngDataUrl: ONE_PIXEL_PNG, widthPx: 100, heightPx: 5000 }, 2, { pngDataUrl: ONE_PIXEL_PNG, widthPx: 300, heightPx: 50, pixelRatio: 3 });
+    const bytes = await new Promise<ArrayBuffer>(resolve => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result as ArrayBuffer);
+        reader.readAsArrayBuffer(blob);
+    });
+    const pdf = await PDFDocument.load(bytes);
+    expect(pdf.getPageCount()).toBe(3);
+    const images = pdf.context.enumerateIndirectObjects().filter(([, object]) => String((object as { dict?: { get: (key: unknown) => unknown } }).dict?.get?.(pdf.context.obj('Subtype'))) === '/Image');
+    expect(images).toHaveLength(2);
+    for (const page of pdf.getPages()) {
+        const xObjects = page.node.Resources()?.lookup(PDFName.of('XObject'), PDFDict);
+        expect(xObjects?.keys()).toHaveLength(2);
+    }
 });
