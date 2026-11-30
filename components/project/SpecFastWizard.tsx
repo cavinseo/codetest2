@@ -315,7 +315,7 @@ export default function SpecFastWizard({ projectId, project, existingRowCount, o
                                 <p className="text-xs text-primary-200">
                                     {businessPlanForSpec.hasSections
                                         ? '개요의 사업계획 내용(고객 정의 · 고객 문제 · 핵심 기능)을 불러올 수 있습니다.'
-                                        : '개요에 상세 제품개요가 있으면 아래 칸으로 불러올 수 있습니다.'}
+                                        : '개요에 상세제품(서비스)설명이 있으면 아래 칸으로 불러올 수 있습니다.'}
                                 </p>
                                 <button
                                     type="button"

@@ -538,8 +538,9 @@ export function ProjectDetailWorkspace({ initialTab }: { initialTab: string }) {
                                 </div>
                             )}
 
-                            <div className="mb-4"><ProductOverviewFields value={isOverviewEditing ? overviewForm : project} editing={isOverviewEditing} disabled={isOverviewSaving || isProductImageReading} onChange={patch => setOverviewForm(current => ({ ...current, ...patch }))} onBusy={setIsProductImageReading} onError={setOverviewError} /></div>
                             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                                {/* 누구의 어떤 프로젝트인지(기업명·프로젝트명) → 한 줄 요약(간단 설명) → 제품·시장·고객 → 상세 설명 순으로
+                                    읽히게 둔다. 제품명은 시장정의 옆에 두면 그 높이만큼 늘어나 빈칸이 커지므로 자기 줄을 쓴다. */}
                                 <div className="rounded-lg border border-white/[0.08] bg-white/[0.03] p-4">
                                     <p className="text-xs text-gray-500 mb-2">기업명(창업자)</p>
                                     {isOverviewEditing ? (
@@ -568,7 +569,21 @@ export function ProjectDetailWorkspace({ initialTab }: { initialTab: string }) {
                                         <p className="text-sm font-semibold text-white whitespace-pre-wrap">{project.name}</p>
                                     )}
                                 </div>
-                                <div className="rounded-lg border border-white/[0.08] bg-white/[0.03] p-4">
+                                <div className="rounded-lg border border-white/[0.08] bg-white/[0.03] p-4 lg:col-span-2">
+                                    <p className="text-xs text-gray-500 mb-2">간단 설명</p>
+                                    {isOverviewEditing ? (
+                                        <textarea
+                                            value={overviewForm.description}
+                                            onChange={(event) => setOverviewForm({ ...overviewForm, description: event.target.value })}
+                                            rows={3}
+                                            className="w-full resize-y rounded-md border border-white/[0.08] bg-gray-950 px-3 py-2 text-sm leading-6 text-white outline-none focus:border-primary-500"
+                                        />
+                                    ) : (
+                                        <p className="text-sm leading-6 text-white whitespace-pre-wrap">{project.description || '입력된 간단 설명이 없습니다.'}</p>
+                                    )}
+                                </div>
+                                <div className="lg:col-span-2"><ProductOverviewFields value={isOverviewEditing ? overviewForm : project} editing={isOverviewEditing} disabled={isOverviewSaving || isProductImageReading} onChange={patch => setOverviewForm(current => ({ ...current, ...patch }))} onBusy={setIsProductImageReading} onError={setOverviewError} /></div>
+                                <div className="rounded-lg border border-white/[0.08] bg-white/[0.03] p-4 lg:col-span-2">
                                     <p className="text-xs text-gray-500 mb-2">사업계획 파일</p>
                                     {isOverviewEditing ? (
                                         <div className="space-y-3">
@@ -640,20 +655,7 @@ export function ProjectDetailWorkspace({ initialTab }: { initialTab: string }) {
                                     )}
                                 </div>
                                 <div className="rounded-lg border border-white/[0.08] bg-white/[0.03] p-4 lg:col-span-2">
-                                    <p className="text-xs text-gray-500 mb-2">간단 설명</p>
-                                    {isOverviewEditing ? (
-                                        <textarea
-                                            value={overviewForm.description}
-                                            onChange={(event) => setOverviewForm({ ...overviewForm, description: event.target.value })}
-                                            rows={3}
-                                            className="w-full resize-y rounded-md border border-white/[0.08] bg-gray-950 px-3 py-2 text-sm leading-6 text-white outline-none focus:border-primary-500"
-                                        />
-                                    ) : (
-                                        <p className="text-sm leading-6 text-white whitespace-pre-wrap">{project.description || '입력된 간단 설명이 없습니다.'}</p>
-                                    )}
-                                </div>
-                                <div className="rounded-lg border border-white/[0.08] bg-white/[0.03] p-4 lg:col-span-2">
-                                    <p className="text-xs text-gray-500 mb-2">상세 제품개요</p>
+                                    <p className="text-xs text-gray-500 mb-2">상세제품(서비스)설명</p>
                                     {isOverviewEditing ? (
                                         <ProductOverviewDetailEditor
                                             value={overviewForm.detailedDescription}
@@ -661,7 +663,7 @@ export function ProjectDetailWorkspace({ initialTab }: { initialTab: string }) {
                                             disabled={isOverviewSaving}
                                         />
                                     ) : (
-                                        <ProductOverviewContent value={project.detailedDescription} emptyMessage="입력된 상세 제품개요가 없습니다." />
+                                        <ProductOverviewContent value={project.detailedDescription} emptyMessage="입력된 상세제품(서비스)설명이 없습니다." />
                                     )}
                                 </div>
                                 <section aria-labelledby="additional-market-data-title" className="rounded-lg border border-white/[0.08] bg-white/[0.03] p-4 lg:col-span-2">
@@ -778,9 +780,9 @@ export function ProjectDetailWorkspace({ initialTab }: { initialTab: string }) {
                                     </p>
                                 </div>
                                 <div className="rounded-lg border border-white/[0.08] bg-white/[0.03] p-4 lg:col-span-2">
-                                    <p className="text-xs text-gray-500 mb-2">상세 제품개요</p>
+                                    <p className="text-xs text-gray-500 mb-2">상세제품(서비스)설명</p>
                                     <p className="text-sm leading-6 text-white whitespace-pre-wrap">
-                                        {project.detailedDescription || '입력된 상세 제품개요가 없습니다.'}
+                                        {project.detailedDescription || '입력된 상세제품(서비스)설명이 없습니다.'}
                                     </p>
                                 </div>
                             </div>

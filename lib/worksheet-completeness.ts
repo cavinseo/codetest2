@@ -82,7 +82,7 @@ const WORKSHEET_RULES: WorksheetRule[] = [
             textPresent(project.description),
             textPresent(project.detailedDescription),
         ].filter(Boolean).length,
-        nextStep: '제품명, 간단 설명, 상세 제품개요를 입력하세요.',
+        nextStep: '제품명, 간단 설명, 상세제품(서비스)설명을 입력하세요.',
     },
     {
         key: 'sales',

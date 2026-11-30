@@ -1,5 +1,5 @@
 'use client';
-// 상세 제품개요에 Markdown·HTML 미리보기와 한글 입력을 고려한 자동 목록 이어쓰기를 제공한다.
+// 상세제품(서비스)설명에 Markdown·HTML 미리보기와 한글 입력을 고려한 자동 목록 이어쓰기를 제공한다.
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { continueOverviewBullet, type OverviewTextEdit } from '@/lib/overview-bullets';
 import ProductOverviewContent from './ProductOverviewContent';
@@ -12,7 +12,7 @@ interface Props {
     maxLength?: number;
 }
 
-export default function ProductOverviewDetailEditor({ value, onChange, disabled = false, label = '상세 제품개요', maxLength }: Props) {
+export default function ProductOverviewDetailEditor({ value, onChange, disabled = false, label = '상세제품(서비스)설명', maxLength }: Props) {
     const helpId = useId();
     const textarea = useRef<HTMLTextAreaElement>(null);
     const pendingSelection = useRef<OverviewTextEdit | null>(null);

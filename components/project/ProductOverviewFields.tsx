@@ -65,7 +65,7 @@ export default function ProductOverviewFields({ value, editing = false, disabled
     return <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {([
             ['productName', '제품(서비스) 명'], ['marketDefinition', '시장정의'], ['targetCustomer', '목표 고객'],
-        ] as const).map(([key, label]) => <div key={key} className="rounded-lg border border-white/[0.08] bg-white/[0.03] p-4">
+        ] as const).map(([key, label]) => <div key={key} className={`rounded-lg border border-white/[0.08] bg-white/[0.03] p-4${key === 'productName' ? ' lg:col-span-2' : ''}`}>
             {key === 'marketDefinition' ? <>
                 {editing ? <>
                     <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -87,7 +87,7 @@ export default function ProductOverviewFields({ value, editing = false, disabled
                 <textarea rows={key === 'productName' ? 1 : 3} maxLength={key === 'productName' ? 300 : 20_000} className="input mt-2 w-full" value={value[key] ?? ''} disabled={disabled} onChange={event => onChange?.({ [key]: event.target.value })} />
             </label> : <><p className="text-xs text-gray-500 mb-2">{label}</p><p className="text-sm text-white whitespace-pre-wrap">{value[key] || '입력된 내용이 없습니다.'}</p></>}
         </div>)}
-        <div className="rounded-lg border border-white/[0.08] bg-white/[0.03] p-4 space-y-3">
+        <div className="rounded-lg border border-white/[0.08] bg-white/[0.03] p-4 space-y-3 lg:col-span-2">
             <p className="text-xs text-gray-500">관련이미지 올리기</p>
             <p className="text-sm text-gray-400">제품 이미지와 BM(비즈니스 모델) 이미지를 최대 3개까지 올려 주세요.</p>
             <p className="text-xs text-gray-500">{images.length} / {RELATED_IMAGE_MAX_COUNT}개</p>

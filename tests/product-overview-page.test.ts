@@ -191,7 +191,7 @@ async function pressDetailEnter(textarea: HTMLTextAreaElement, options: Keyboard
 it('글머리 도구 모음 없이 직접 작성한 목록을 이어 쓰고 저장·재편집한다', async () => {
     await act(async () => root.render(createElement(ProjectDetailPage)));
     await click('수정');
-    let textarea = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="상세 제품개요"]')!;
+    let textarea = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="상세제품(서비스)설명"]')!;
     expect(container.querySelector('[role="group"][aria-label$="글머리"]')).toBeNull();
     expect(container.textContent).not.toContain('글머리 제거');
     await input(textarea, '• 고객 문제\n• 핵심 기능');
@@ -211,7 +211,7 @@ it('글머리 도구 모음 없이 직접 작성한 목록을 이어 쓰고 저�
     root = createRoot(container);
     await act(async () => root.render(createElement(ProjectDetailPage)));
     await click('수정');
-    textarea = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="상세 제품개요"]')!;
+    textarea = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="상세제품(서비스)설명"]')!;
     expect(textarea.value).toBe(expected);
 });
 
@@ -219,7 +219,7 @@ it.each([{ isComposing: true }, { keyCode: 229 }, { shiftKey: true }, { ctrlKey:
     project.detailedDescription = '• 작성 중';
     await act(async () => root.render(createElement(ProjectDetailPage)));
     await click('수정');
-    const textarea = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="상세 제품개요"]')!;
+    const textarea = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="상세제품(서비스)설명"]')!;
     textarea.setSelectionRange(textarea.value.length, textarea.value.length);
     const event = await pressDetailEnter(textarea, options);
     expect(event.defaultPrevented).toBe(false);
@@ -230,30 +230,30 @@ it('목록 내용을 직접 수정한 뒤 취소하면 원래 상세 설명을 �
     project.detailedDescription = '• 첫 항목\n- 두 번째 항목';
     await act(async () => root.render(createElement(ProjectDetailPage)));
     await click('수정');
-    const textarea = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="상세 제품개요"]')!;
+    const textarea = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="상세제품(서비스)설명"]')!;
     await input(textarea, '첫 항목\n두 번째 항목');
     await click('취소');
     await click('수정');
-    expect(container.querySelector<HTMLTextAreaElement>('textarea[aria-label="상세 제품개요"]')?.value).toBe(project.detailedDescription);
+    expect(container.querySelector<HTMLTextAreaElement>('textarea[aria-label="상세제품(서비스)설명"]')?.value).toBe(project.detailedDescription);
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(false);
 });
 
-it('상세 제품개요와 시장정의에 Markdown·HTML을 입력해 미리보고 원문을 저장·재편집한다', async () => {
+it('상세제품(서비스)설명와 시장정의에 Markdown·HTML을 입력해 미리보고 원문을 저장·재편집한다', async () => {
     await act(async () => root.render(createElement(ProjectDetailPage)));
     await click('수정');
     const detail = '# 제품 소개\n\n**핵심 기능**\n\n- 첫째\n- 둘째\n\n<p>HTML <em>설명</em></p>';
     const market = '## 시장 분석\n\n| 구분 | 규모 |\n| --- | --- |\n| 국내 | 100 |\n\n<p><strong>성장 시장</strong></p>';
-    const detailInput = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="상세 제품개요"]')!;
+    const detailInput = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="상세제품(서비스)설명"]')!;
     const marketInput = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="시장정의"]')!;
     expect(marketInput.maxLength).toBe(20_000);
     await input(detailInput, detail);
     await input(marketInput, market);
-    for (const label of ['상세 제품개요', '시장정의']) {
+    for (const label of ['상세제품(서비스)설명', '시장정의']) {
         const previewButton = container.querySelector<HTMLButtonElement>(`button[aria-label="${label} 미리보기"]`);
         expect(previewButton).not.toBeNull();
         await act(async () => previewButton!.click());
     }
-    const detailPreview = container.querySelector('[role="region"][aria-label="상세 제품개요 미리보기"]');
+    const detailPreview = container.querySelector('[role="region"][aria-label="상세제품(서비스)설명 미리보기"]');
     expect(detailPreview?.querySelector('h1')?.textContent).toBe('제품 소개');
     expect(detailPreview?.querySelector('strong')?.textContent).toBe('핵심 기능');
     expect(detailPreview?.querySelectorAll('li')).toHaveLength(2);
@@ -262,8 +262,8 @@ it('상세 제품개요와 시장정의에 Markdown·HTML을 입력해 미리보
     expect(marketPreview?.querySelector('h2')?.textContent).toBe('시장 분석');
     expect(marketPreview?.querySelector('td')?.textContent).toBe('국내');
     expect(marketPreview?.querySelector('strong')?.textContent).toBe('성장 시장');
-    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="상세 제품개요 편집으로 돌아가기"]')!.click());
-    expect(container.querySelector<HTMLTextAreaElement>('textarea[aria-label="상세 제품개요"]')?.value).toBe(detail);
+    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="상세제품(서비스)설명 편집으로 돌아가기"]')!.click());
+    expect(container.querySelector<HTMLTextAreaElement>('textarea[aria-label="상세제품(서비스)설명"]')?.value).toBe(detail);
     await click('저장');
     expect(savedBody()).toMatchObject({ detailedDescription: detail, marketDefinition: market });
     await act(async () => root.unmount());
@@ -272,7 +272,7 @@ it('상세 제품개요와 시장정의에 Markdown·HTML을 입력해 미리보
     expect([...container.querySelectorAll('h1')].map(heading => heading.textContent)).toContain('제품 소개');
     expect(container.querySelector('td')?.textContent).toBe('국내');
     await click('수정');
-    expect(container.querySelector<HTMLTextAreaElement>('textarea[aria-label="상세 제품개요"]')?.value).toBe(detail);
+    expect(container.querySelector<HTMLTextAreaElement>('textarea[aria-label="상세제품(서비스)설명"]')?.value).toBe(detail);
     expect(container.querySelector<HTMLTextAreaElement>('textarea[aria-label="시장정의"]')?.value).toBe(market);
 });
 
@@ -305,13 +305,13 @@ it('두 항목의 미리보기에서 취소하면 기존 원문을 보존하고 
     expect(container.textContent).toContain(project.detailedDescription);
     expect(container.textContent).toContain(project.marketDefinition);
     await click('수정');
-    for (const label of ['상세 제품개요', '시장정의']) {
+    for (const label of ['상세제품(서비스)설명', '시장정의']) {
         await input(container.querySelector<HTMLTextAreaElement>(`textarea[aria-label="${label}"]`)!, '# 임시 수정');
         await act(async () => container.querySelector<HTMLButtonElement>(`button[aria-label="${label} 미리보기"]`)!.click());
     }
     await click('취소');
     await click('수정');
-    expect(container.querySelector<HTMLTextAreaElement>('textarea[aria-label="상세 제품개요"]')?.value).toBe(project.detailedDescription);
+    expect(container.querySelector<HTMLTextAreaElement>('textarea[aria-label="상세제품(서비스)설명"]')?.value).toBe(project.detailedDescription);
     expect(container.querySelector<HTMLTextAreaElement>('textarea[aria-label="시장정의"]')?.value).toBe(project.marketDefinition);
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(false);
 });
@@ -405,4 +405,16 @@ it('읽은 개정값을 전송하고 충돌 응답 후 사용자의 입력을 �
     expect(write?.[1].headers['If-Match']).toBe('a'.repeat(64));
     expect(name.value).toBe('내가 작성한 이름');
     expect(container.textContent).toContain('다른 화면에서 개요가 변경되었습니다.');
+});
+
+it('개요는 기업명·프로젝트명, 간단 설명, 제품명(한 줄 전체 폭) 순으로 놓고 상세 설명 이름을 바꿔 보여 준다', async () => {
+    await act(async () => root.render(createElement(ProjectDetailPage)));
+    const labels = [...container.querySelectorAll('p.text-xs.text-gray-500')].map(element => element.textContent?.trim());
+    const order = ['기업명(창업자)', '프로젝트명', '간단 설명', '제품(서비스) 명', '시장정의', '목표 고객', '사업계획 파일', '상세제품(서비스)설명'];
+    const positions = order.map(label => labels.indexOf(label));
+    expect(positions.every(position => position >= 0)).toBe(true);
+    expect([...positions].sort((left, right) => left - right)).toEqual(positions);
+    expect(container.textContent).not.toContain('상세 제품개요');
+    const productCard = [...container.querySelectorAll('p')].find(element => element.textContent === '제품(서비스) 명')!.parentElement!;
+    expect(productCard.className).toContain('lg:col-span-2');
 });
