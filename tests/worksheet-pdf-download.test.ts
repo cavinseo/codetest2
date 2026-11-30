@@ -1,6 +1,6 @@
 // 개별 PDF 다운로드가 WS-2·3·4·5·7 에만 나타나고 캡처 그림을 A4 쪽으로 나눠 담는지 검증한다.
 // @vitest-environment jsdom
-import { act, createElement } from 'react';
+import { act, createElement, type ComponentProps } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
 import { PDFDocument } from 'pdf-lib';
@@ -24,9 +24,10 @@ async function renderExport(props: { worksheetId: string; projectId?: string }) 
     const container = document.createElement('div');
     document.body.append(container);
     const root = createRoot(container);
-    await act(async () => root.render(createElement(WorksheetImageExport, {
-        title: 'WS-2 스펙', ...props, children: createElement('p', null, '현재 결과'),
-    })));
+    await act(async () => root.render(
+        // children 은 셋째 인자로 넘긴다(react/no-children-prop). 그래서 props 객체에는 없어 형을 맞춘다.
+        createElement(WorksheetImageExport, { title: 'WS-2 스펙', ...props } as ComponentProps<typeof WorksheetImageExport>,
+        createElement('p', null, '현재 결과'))));
     return { container, unmount: () => act(async () => root.unmount()) };
 }
 
