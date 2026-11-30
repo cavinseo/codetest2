@@ -10,14 +10,14 @@ const TIER_ORDER: MvpTier[] = ['must', 'attractive', 'second', 'later', 'review'
 const TIER_LABELS: Record<'standard' | 'fallback', Record<MvpTier, { title: string; reason: string }>> = {
     standard: {
         must: { title: '반드시 넣을 것 (MVP 포함)', reason: '이 기능이 없으면 고객 절반 이상이 불만을 느낍니다(불만족 계수 −0.5 이하). 화려할 필요는 없으니 기본 수준으로라도 빠짐없이 넣으세요.' },
-        attractive: { title: '매력 요소로 1개만 고를 것', reason: '있으면 고객이 가장 크게 반기는 기능입니다(만족 계수 최상위). 첫 버전에서 "이 서비스를 써야 하는 이유"가 되도록 딱 하나만 넣으세요. 여러 개를 넣으면 무엇이 통했는지 알 수 없습니다.' },
+        attractive: { title: '매력 요소 후보 (우선순서)', reason: '있으면 고객이 크게 반기는 기능입니다. 1순위부터 첫 버전의 "이 서비스를 써야 하는 이유"로 넣고, 한꺼번에 여러 개를 넣으면 무엇이 통했는지 알 수 없으니 순서대로 반응을 확인하세요.' },
         second: { title: '다음 버전(2차)으로 미룰 것', reason: '고객이 반기기는 하지만, 없다고 크게 불만을 갖지는 않습니다. 첫 출시 뒤 경쟁 서비스와 차이를 벌릴 때 추가하세요.' },
         later: { title: '3차 이후', reason: '없어도 불만이 거의 없거나, 반기는 사람과 관심 없는 사람이 비슷하게 나뉩니다. 일부 고객만 원하므로 여유가 생긴 뒤 검토하세요.' },
         review: { title: '만들지 않거나 재검토할 것', reason: '고객이 관심이 없거나, 오히려 싫어하거나, 답이 엇갈렸습니다. 지금 만들기보다 왜 이런 반응이 나왔는지 인터뷰로 먼저 확인하세요.' },
     },
     fallback: {
         must: { title: '반드시 넣을 것', reason: '' },
-        attractive: { title: '핵심으로 만들 것', reason: '고객이 가장 크게 반기는 기능입니다(만족 계수 최상위). 없으면 크게 불만인 기능이 없으므로, 이 기능을 서비스의 중심으로 삼으세요.' },
+        attractive: { title: '핵심 후보 (우선순서)', reason: '고객이 크게 반기는 기능입니다. 없으면 크게 불만인 기능이 없으므로, 1순위를 서비스의 중심으로 삼고 다음 순위로 범위를 넓히세요.' },
         second: { title: '차별화 요소', reason: '고객이 반기고, 없으면 조금 아쉬워하는 기능입니다. 핵심 기능 다음으로 넣어 경쟁 서비스와 차이를 만드세요.' },
         later: { title: '선택 모듈', reason: '없어도 불만이 거의 없거나, 반기는 사람과 관심 없는 사람이 비슷하게 나뉩니다. 원하는 고객에게만 붙이는 선택 기능으로 두세요.' },
         review: { title: '보류·재검토', reason: '고객이 관심이 없거나, 오히려 싫어하거나, 답이 엇갈렸습니다. 수요가 확인될 때까지 보류하세요.' },
@@ -83,7 +83,9 @@ export default function KanoBriefAnalysisDialog({ rows }: { rows: Array<KanoBrie
                     <h3 className="font-semibold text-gray-200">MVP 기능 구성 의견</h3>
                     <ul className="space-y-3">
                         {TIER_ORDER.map(tier => {
-                            const picked = analysis.items.filter(item => item.tier === tier);
+                            // 매력 후보는 번호가 아니라 제안 순위대로 보여 준다 — 순서 자체가 제안이다.
+                            const picked = analysis.items.filter(item => item.tier === tier)
+                                .sort((left, right) => (left.attractiveRank ?? 0) - (right.attractiveRank ?? 0));
                             if (!picked.length) return null;
                             const tone = TIER_TONE[tier];
                             return <li key={tier} data-mvp-tier={tier} className={`rounded-lg border border-white/10 border-l-4 ${tone.bar} p-4`}>
@@ -94,14 +96,23 @@ export default function KanoBriefAnalysisDialog({ rows }: { rows: Array<KanoBrie
                                 {labels[tier].reason && <p className="mt-1.5 leading-relaxed text-gray-300">
                                     <span className="font-semibold text-gray-200">왜? </span>{labels[tier].reason}
                                 </p>}
+                                {tier === 'attractive' && <p className="mt-1 text-xs text-gray-400">
+                                    매력 후보 {analysis.attractivePool}개의 35%(최소 1개)인 {analysis.attractiveLimit}개를 만족 계수가 큰 순서로 제안합니다.
+                                </p>}
                                 {/* 기능 문장이 길어 한 줄에 이어 붙이면 경계가 안 보이므로 한 줄에 하나씩, 번호를 앞에 둔다. */}
                                 <ol className="mt-3 space-y-1.5">
-                                    {picked.map(item => <li key={item.requirementId} className="flex items-start gap-3 rounded-md bg-white/[0.03] px-3 py-2">
-                                        <span className={`mt-0.5 flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full px-1.5 text-xs font-bold ${tone.badge}`}>{item.number}</span>
-                                        <span className="flex-1 leading-relaxed text-gray-100">{item.name}</span>
-                                        <span className="shrink-0 whitespace-nowrap pt-0.5 text-xs text-gray-400" title="만족 계수 / 불만족 계수">
-                                            만족 {format(item.better)} · 불만족 {format(item.worse)}
-                                        </span>
+                                    {picked.map(item => <li key={item.requirementId} className="rounded-md bg-white/[0.03] px-3 py-2">
+                                        <div className="flex items-start gap-3">
+                                            {item.attractiveRank !== null && <span className="mt-0.5 shrink-0 whitespace-nowrap text-xs font-bold text-emerald-300">{item.attractiveRank}순위</span>}
+                                            <span className={`mt-0.5 flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full px-1.5 text-xs font-bold ${tone.badge}`}>{item.number}</span>
+                                            <span className="flex-1 leading-relaxed text-gray-100">{item.name}</span>
+                                            <span className="shrink-0 whitespace-nowrap pt-0.5 text-xs text-gray-400" title="만족 계수 / 불만족 계수">
+                                                만족 {format(item.better)} · 불만족 {format(item.worse)}
+                                            </span>
+                                        </div>
+                                        {item.attractiveReasons.length > 0 && <ul aria-label={`${item.number}번 제안 이유`} className="mt-2 list-disc space-y-0.5 pl-[4.5rem] text-xs leading-relaxed text-gray-300">
+                                            {item.attractiveReasons.map(reason => <li key={reason}>{reason}</li>)}
+                                        </ul>}
                                     </li>)}
                                 </ol>
                             </li>;

@@ -33,6 +33,10 @@ export interface KanoBriefItem {
     /** Kano 최빈 분류와 Timko 사분면이 다르다. */
     mismatch: boolean;
     tier: MvpTier;
+    /** 매력 요소로 제안된 순위(1부터). 제안되지 않았으면 null. */
+    attractiveRank: number | null;
+    /** 매력 요소로 제안한 이유. 제안되지 않았으면 빈 배열. */
+    attractiveReasons: string[];
 }
 
 export interface KanoBriefAnalysis {
@@ -43,6 +47,10 @@ export interface KanoBriefAnalysis {
     noEssential: boolean;
     /** 불만족 계수 −0.5 이하 기능이 있어 기본 MVP 규칙을 썼다. 없으면 계수 크기 순 대체 규칙. */
     standardRule: boolean;
+    /** 매력 후보(매력 사분면, 필수가 아닌 기능) 수. */
+    attractivePool: number;
+    /** 그중 제안한 수 — 후보의 35%(내림)이되 최소 1개. */
+    attractiveLimit: number;
     headline: string;
     cautions: string[];
 }
@@ -82,7 +90,35 @@ function classify(counts: Record<KanoCode, number>, respondentCount: number) {
     return { kano: first, tie, rival: close ? second : null };
 }
 
-function assignTiers(items: Omit<KanoBriefItem, 'tier'>[]): { tiers: MvpTier[]; standardRule: boolean } {
+type BaseItem = Omit<KanoBriefItem, 'tier' | 'attractiveRank' | 'attractiveReasons'>;
+
+/** 매력 후보 중 제안할 개수. 정수 연산으로 내려 0.35 부동소수 오차(20×0.35 등)를 피한다. */
+export function attractiveLimitOf(pool: number): number {
+    return pool === 0 ? 0 : Math.max(1, Math.floor(pool * 35 / 100));
+}
+
+// 제안 이유는 '왜 이 순위인가'(계수·바로 아래 후보와의 비교)와 '무엇을 조심할까'(분류 불일치·접전·경계)로 쓴다.
+function attractiveReasonsOf(item: BaseItem, rank: number, pool: number, next: BaseItem | undefined): string[] {
+    const reasons = [rank === 1
+        ? `매력 후보 ${pool}개 중 만족 계수가 가장 높습니다(${item.better.toFixed(2)}) — 있으면 만족한다는 응답이 ${Math.round(item.better * 100)}%입니다.`
+        : `매력 후보 ${pool}개 중 만족 계수 ${rank}위입니다(${item.better.toFixed(2)}) — 있으면 만족한다는 응답이 ${Math.round(item.better * 100)}%입니다.`];
+    if (next && next.better === item.better) {
+        reasons.push(next.worse === item.worse
+            ? `두 계수가 ${next.number}번과 같아 앞 번호를 먼저 둡니다.`
+            : `만족 계수가 ${next.number}번과 같지만 불만족 계수가 더 커(없을 때 아쉬움이 커) 앞에 둡니다.`);
+    }
+    reasons.push(item.worse <= -0.2
+        ? `불만족 계수 ${item.worse.toFixed(2)} — 없으면 아쉬워하는 고객도 있어, 차별화와 기본 기대를 함께 채웁니다.`
+        : `불만족 계수 ${item.worse.toFixed(2)} — 없어도 불만이 거의 없어, 넣었을 때 반기는지만 보고 시험하기 좋습니다.`);
+    reasons.push(item.kano === 'A'
+        ? 'Kano 최빈 분류도 매력적이라 두 분석이 일치합니다.'
+        : `Kano 최빈 분류는 ${KANO_LABELS[item.kano]}이라 Timko 결과와 다릅니다 — 인터뷰로 성격을 확인하세요.`);
+    if (item.rival === 'I') reasons.push('무관심과 접전이라 일부 고객층만 반길 수 있습니다 — 대상 고객을 좁혀 확인하세요.');
+    if (item.boundary) reasons.push('만족 계수가 기준선(0.5)에 걸려 응답 1명에 따라 후보에서 빠질 수 있습니다.');
+    return reasons;
+}
+
+function assignTiers(items: BaseItem[]) {
     const standardRule = items.some(item => item.worse <= -0.5);
     const tiers = items.map((item): MvpTier => {
         if (item.kano === 'R' || item.kano === 'Q') return 'review';
@@ -92,14 +128,23 @@ function assignTiers(items: Omit<KanoBriefItem, 'tier'>[]): { tiers: MvpTier[]; 
         if (item.rival === 'I') return 'later';
         return item.worse <= -0.2 ? 'second' : 'later';
     });
-    // 매력 요소는 하나만 고른다 — 만족 계수 최상위, 같으면 불만족 계수가 더 큰 것(스킬 5).
+    // 매력 요소는 후보의 35%(최소 1개)까지 우선순서대로 제안한다. 순서는 만족 계수가 큰 것,
+    // 같으면 불만족 계수가 더 큰 것(스킬 5). 스킬의 '1개만'을 넓힌 것은 사용자 결정(2026-12-01)이다 —
+    // 후보가 많을 때 1개만 보여 주면 2·3순위의 근거를 멘토가 따로 계산해야 했다.
     const candidates = items
         .map((item, index) => ({ item, index }))
         .filter(({ index }) => tiers[index] === 'second' || tiers[index] === 'later');
-    // 두 계수가 모두 같으면 안정 정렬이 입력(번호) 순서를 지켜 앞 번호가 뽑힌다.
+    // 두 계수가 모두 같으면 안정 정렬이 입력(번호) 순서를 지켜 앞 번호가 앞선다.
     candidates.sort((left, right) => right.item.better - left.item.better || left.item.worse - right.item.worse);
-    if (candidates.length) tiers[candidates[0].index] = 'attractive';
-    return { tiers, standardRule };
+    const limit = attractiveLimitOf(candidates.length);
+    const ranks: Array<number | null> = items.map(() => null);
+    const reasons: string[][] = items.map(() => []);
+    candidates.slice(0, limit).forEach(({ item, index }, order) => {
+        tiers[index] = 'attractive';
+        ranks[index] = order + 1;
+        reasons[index] = attractiveReasonsOf(item, order + 1, candidates.length, candidates[order + 1]?.item);
+    });
+    return { tiers, ranks, reasons, standardRule, pool: candidates.length, limit };
 }
 
 export function analyzeKanoBrief(inputs: KanoBriefInput[], respondentCount: number): KanoBriefAnalysis {
@@ -114,8 +159,8 @@ export function analyzeKanoBrief(inputs: KanoBriefInput[], respondentCount: numb
             mismatch: kano !== quadrant,
         };
     });
-    const { tiers, standardRule } = assignTiers(base);
-    const items = base.map((item, index) => ({ ...item, tier: tiers[index] }));
+    const { tiers, ranks, reasons, standardRule, pool, limit } = assignTiers(base);
+    const items = base.map((item, index) => ({ ...item, tier: tiers[index], attractiveRank: ranks[index], attractiveReasons: reasons[index] }));
 
     const distribution = Object.fromEntries(TIE_ORDER.map(code => [code, items.filter(item => item.kano === code).length])) as Record<KanoCode, number>;
     const noEssential = distribution.M + distribution.O === 0;
@@ -141,5 +186,5 @@ export function analyzeKanoBrief(inputs: KanoBriefInput[], respondentCount: numb
     if (!standardRule && items.length) cautions.push('불만족 계수 −0.5 이하 기능이 없어 기본 MVP 규칙 대신 만족·불만족 계수가 큰 순서로 나눴습니다.');
     cautions.push('MVP 단계 구분은 분석 도구의 판단 규칙이며 Kano 이론의 규칙이 아닙니다. 설문에 없는 구현 난도·비용·지불 의사·경쟁사 비교는 판단하지 않았습니다.');
 
-    return { respondentCount, items, distribution, noEssential, standardRule, headline, cautions };
+    return { respondentCount, items, distribution, noEssential, standardRule, attractivePool: pool, attractiveLimit: limit, headline, cautions };
 }

@@ -1,6 +1,6 @@
 // WS-7 간략분석결과가 스킬 규칙대로 분류·계수·MVP 단계·주의 사항을 내는지 검증한다.
 import { beforeEach, describe, expect, it } from 'vitest';
-import { analyzeKanoBrief, quadrantOf, type KanoBriefInput, type KanoCode } from '../lib/kano-brief-analysis';
+import { analyzeKanoBrief, attractiveLimitOf, quadrantOf, type KanoBriefInput, type KanoCode } from '../lib/kano-brief-analysis';
 
 const counts = (partial: Partial<Record<KanoCode, number>>): Record<KanoCode, number> => ({ A: 0, O: 0, M: 0, I: 0, R: 0, Q: 0, ...partial });
 const row = (id: string, partial: Partial<Record<KanoCode, number>>): KanoBriefInput => ({ requirementId: id, name: `기능${id}`, counts: counts(partial) });
@@ -52,9 +52,12 @@ describe('기본 MVP 규칙', () => {
         expect(items.map(item => [item.kano, item.rival, item.tie])).toEqual([['M', 'O', true], ['O', 'A', true], ['A', 'I', true]]);
     });
 
-    it('MVP 단계를 나누고 매력 요소는 만족 계수 최상위·불만족 계수가 큰 1개만 고른다', () => {
+    it('MVP 단계를 나누고 매력 후보 3개 중 35%(최소 1개)인 1개를 고른다', () => {
         expect(result.standardRule).toBe(true);
         expect(result.items.map(item => item.tier)).toEqual(['must', 'later', 'attractive', 'review', 'review', 'later']);
+        expect(result).toMatchObject({ attractivePool: 3, attractiveLimit: 1 });
+        expect(result.items.map(item => item.attractiveRank)).toEqual([null, null, 1, null, null, null]);
+        expect(result.items[0].attractiveReasons).toEqual([]);
     });
 
     it('분포와 결론 문장을 만든다', () => {
@@ -168,9 +171,74 @@ describe('경계 상황', () => {
     it('만족·불만족 계수가 모두 같으면 앞 번호를 매력 요소로 고른다', () => {
         const items = analyzeKanoBrief(['a', 'b', 'c', 'd'].map(id => row(id, { A: 7, I: 3 })), 10).items;
         expect(items.map(item => item.tier)).toEqual(['attractive', 'later', 'later', 'later']);
+        expect(items[0].attractiveReasons[1]).toBe('두 계수가 2번과 같아 앞 번호를 먼저 둡니다.');
     });
 
     it('기본 규칙이 아닐 때 불만족 계수가 작은 당연적 성격 기능은 재검토로 보낸다', () => {
         expect(analyzeKanoBrief([row('1', { M: 4, I: 6 })], 10).items[0]).toMatchObject({ kano: 'I', quadrant: 'I', tier: 'review' });
+    });
+});
+
+describe('매력 후보 제안', () => {
+    it.each([[0, 0], [1, 1], [2, 1], [5, 1], [6, 2], [8, 2], [9, 3], [10, 3], [20, 7], [100, 35]])('후보 %i개면 %i개를 제안한다(35% 내림, 최소 1개)', (pool, limit) => {
+        expect(attractiveLimitOf(pool)).toBe(limit);
+    });
+
+    it('후보가 없으면 0개로 둔다', () => {
+        expect(analyzeKanoBrief([], 0)).toMatchObject({ attractivePool: 0, attractiveLimit: 0 });
+    });
+
+    // 후보 6개 → 2개 제안. 2순위(2번)와 3번은 만족 계수가 같고 불만족 계수만 다르다.
+    const sixRows = [
+        row('c1', { A: 9, I: 1 }),
+        row('c2', { A: 6, O: 2, M: 1, I: 1 }),
+        row('c3', { A: 6, O: 2, I: 2 }),
+        row('c4', { A: 5, I: 5 }),
+        row('c5', { A: 6, I: 4 }),
+        row('c6', { A: 7, I: 3 }),
+        row('m', { M: 8, I: 2 }),
+    ];
+
+    it('후보의 35%까지 만족 계수가 큰 순서로 순위를 매기고 나머지는 단계에 남긴다', () => {
+        const result = analyzeKanoBrief(sixRows, 10);
+        expect(result).toMatchObject({ attractivePool: 6, attractiveLimit: 2 });
+        expect(result.items.map(item => [item.tier, item.attractiveRank])).toEqual([
+            ['attractive', 1], ['attractive', 2], ['second', null], ['later', null], ['later', null], ['later', null], ['must', null],
+        ]);
+        expect(result.items[2].attractiveReasons).toEqual([]);
+    });
+
+    it('순위·계수·바로 아래 후보와의 비교·분류 일치를 이유로 적는다', () => {
+        const [first, second] = analyzeKanoBrief(sixRows, 10).items;
+        expect(first.attractiveReasons).toEqual([
+            '매력 후보 6개 중 만족 계수가 가장 높습니다(0.90) — 있으면 만족한다는 응답이 90%입니다.',
+            '불만족 계수 0.00 — 없어도 불만이 거의 없어, 넣었을 때 반기는지만 보고 시험하기 좋습니다.',
+            'Kano 최빈 분류도 매력적이라 두 분석이 일치합니다.',
+        ]);
+        expect(second.attractiveReasons).toEqual([
+            '매력 후보 6개 중 만족 계수 2위입니다(0.80) — 있으면 만족한다는 응답이 80%입니다.',
+            '만족 계수가 3번과 같지만 불만족 계수가 더 커(없을 때 아쉬움이 커) 앞에 둡니다.',
+            '불만족 계수 -0.30 — 없으면 아쉬워하는 고객도 있어, 차별화와 기본 기대를 함께 채웁니다.',
+            'Kano 최빈 분류도 매력적이라 두 분석이 일치합니다.',
+        ]);
+    });
+
+    it('무관심 접전과 기준선 걸림을 조심할 점으로 적는다', () => {
+        expect(analyzeKanoBrief([row('1', { A: 5, I: 5 })], 10).items[0].attractiveReasons).toEqual([
+            '매력 후보 1개 중 만족 계수가 가장 높습니다(0.50) — 있으면 만족한다는 응답이 50%입니다.',
+            '불만족 계수 0.00 — 없어도 불만이 거의 없어, 넣었을 때 반기는지만 보고 시험하기 좋습니다.',
+            'Kano 최빈 분류도 매력적이라 두 분석이 일치합니다.',
+            '무관심과 접전이라 일부 고객층만 반길 수 있습니다 — 대상 고객을 좁혀 확인하세요.',
+            '만족 계수가 기준선(0.5)에 걸려 응답 1명에 따라 후보에서 빠질 수 있습니다.',
+        ]);
+    });
+
+    it('Kano 분류가 매력적이 아니면 불일치를, 불만족 −0.2 이면 아쉬움을 적는다', () => {
+        expect(analyzeKanoBrief([row('1', { A: 3, O: 2, I: 5 })], 10).items[0].attractiveReasons).toEqual([
+            '매력 후보 1개 중 만족 계수가 가장 높습니다(0.50) — 있으면 만족한다는 응답이 50%입니다.',
+            '불만족 계수 -0.20 — 없으면 아쉬워하는 고객도 있어, 차별화와 기본 기대를 함께 채웁니다.',
+            'Kano 최빈 분류는 무관심이라 Timko 결과와 다릅니다 — 인터뷰로 성격을 확인하세요.',
+            '만족 계수가 기준선(0.5)에 걸려 응답 1명에 따라 후보에서 빠질 수 있습니다.',
+        ]);
     });
 });

@@ -17,7 +17,11 @@ it('버튼과 팝업을 캡처 제외로 두고 분석 결과를 그린다', () 
     expect(html).toContain('반드시 넣을 것 (MVP 포함)');
     // 기능은 단계 카드 안에 한 줄씩, 번호 배지와 함께 그린다.
     expect(html).toMatch(/data-mvp-tier="must"[\s\S]*>1<\/span><span[^>]*>전자서명<\/span>/);
-    expect(html).toContain('매력 요소로 1개만 고를 것');
+    expect(html).toContain('매력 요소 후보 (우선순서)');
+    expect(html).toContain('매력 후보 1개의 35%(최소 1개)인 1개를 만족 계수가 큰 순서로 제안합니다.');
+    // 매력 후보는 순위 배지를 앞에 두고, 기능 아래에 제안 이유를 단다.
+    expect(html).toMatch(/data-mvp-tier="attractive"[\s\S]*>1순위<\/span>/);
+    expect(html).toMatch(/aria-label="2번 제안 이유"[\s\S]*Kano 최빈 분류도 매력적이라 두 분석이 일치합니다\./);
     expect(html).toMatch(/data-mvp-tier="attractive"[\s\S]*>2<\/span><span[^>]*>자동 보관<\/span>/);
     expect(html).toContain('왜? ');
 });
