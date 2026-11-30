@@ -15,9 +15,11 @@ it('버튼과 팝업을 캡처 제외로 두고 분석 결과를 그린다', () 
     expect(html).toMatch(/<dialog[^>]*data-capture-exclude/);
     expect(html).toContain('기능 2개 · 응답자 10명');
     expect(html).toContain('반드시 넣을 것 (MVP 포함)');
-    expect(html).toContain('1. 전자서명');
+    // 기능은 단계 카드 안에 한 줄씩, 번호 배지와 함께 그린다.
+    expect(html).toMatch(/data-mvp-tier="must"[\s\S]*>1<\/span><span[^>]*>전자서명<\/span>/);
     expect(html).toContain('매력 요소로 1개만 고를 것');
-    expect(html).toContain('2. 자동 보관');
+    expect(html).toMatch(/data-mvp-tier="attractive"[\s\S]*>2<\/span><span[^>]*>자동 보관<\/span>/);
+    expect(html).toContain('왜? ');
 });
 
 it('행이 없으면 버튼을 비활성화한다', () => {
