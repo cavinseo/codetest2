@@ -147,7 +147,14 @@ function assignTiers(items: BaseItem[]) {
     return { tiers, ranks, reasons, standardRule, pool: candidates.length, limit };
 }
 
-export function analyzeKanoBrief(inputs: KanoBriefInput[], respondentCount: number): KanoBriefAnalysis {
+/** 서버가 응답자 단위로 센 모순 응답 요약(lib/kano-questionable-summary). 집계표만으로는 알 수 없어 따로 받는다. */
+export interface KanoBriefQuestionable {
+    respondentCount: number;
+    responseCount: number;
+    requirements: Array<{ requirementId: string; count: number }>;
+}
+
+export function analyzeKanoBrief(inputs: KanoBriefInput[], respondentCount: number, questionable: KanoBriefQuestionable | null = null): KanoBriefAnalysis {
     const base = inputs.map((input, index) => {
         const { kano, tie, rival } = classify(input.counts, respondentCount);
         const { better, worse } = coefficients(input.counts);
@@ -173,6 +180,15 @@ export function analyzeKanoBrief(inputs: KanoBriefInput[], respondentCount: numb
     const cautions: string[] = [];
     if (respondentCount > 0) {
         cautions.push(`응답자 ${respondentCount}명 — 1명이 계수를 약 ${round2(1 / respondentCount).toFixed(2)} 움직입니다.${respondentCount < 30 ? ' 30명 미만이라 확정안이 아니라 검증할 가설로 다루고, 분류명보다 계수의 상대적 크기를 보세요.' : ''}`);
+    }
+    // 모순 응답은 응답 품질 문제라 표본 크기 바로 다음에 둔다 — 다른 주의 사항을 읽기 전에 결과를 얼마나 믿을지가 정해진다.
+    if (questionable && questionable.respondentCount > 0) {
+        const numberById = new Map(items.map(item => [item.requirementId, item.number]));
+        const located = questionable.requirements
+            .flatMap(({ requirementId, count }) => numberById.has(requirementId) ? [{ number: numberById.get(requirementId)!, count }] : [])
+            .sort((left, right) => left.number - right.number)
+            .map(({ number, count }) => `${number}번(${count}건)`);
+        cautions.push(`모순 응답자 ${questionable.respondentCount}명(모순 응답 ${questionable.responseCount}건)${located.length ? `: ${located.join(', ')}` : ''} — 같은 기능의 긍정·부정 질문에 모두 ‘좋다’ 또는 모두 ‘싫다’로 답해 회의적(Q)에 집계됐습니다. 질문을 잘못 이해했거나 성의 없이 답했을 수 있으니 해당 응답자를 확인하거나 분석에서 뺄지 검토한 뒤 결과를 해석하세요.`);
     }
     const listOf = (picked: KanoBriefItem[]) => picked.map(item => `${item.number}번`).join(', ');
     const tied = items.filter(item => item.tie);

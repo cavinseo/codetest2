@@ -242,3 +242,29 @@ describe('매력 후보 제안', () => {
         ]);
     });
 });
+
+describe('모순 응답자 주의', () => {
+    const rows = [row('r1', { A: 5, I: 5 }), row('r2', { M: 6, Q: 2, I: 2 }), row('r3', { O: 6, Q: 1, M: 3 })];
+    const caution = (text: string) => `${text} — 같은 기능의 긍정·부정 질문에 모두 ‘좋다’ 또는 모두 ‘싫다’로 답해 회의적(Q)에 집계됐습니다. 질문을 잘못 이해했거나 성의 없이 답했을 수 있으니 해당 응답자를 확인하거나 분석에서 뺄지 검토한 뒤 결과를 해석하세요.`;
+
+    it('표본 크기 바로 다음에 모순 응답자 수·건수와 표 번호 순 문항을 적는다', () => {
+        const result = analyzeKanoBrief(rows, 10, {
+            respondentCount: 2, responseCount: 3,
+            requirements: [{ requirementId: 'r3', count: 1 }, { requirementId: 'gone', count: 4 }, { requirementId: 'r2', count: 2 }],
+        });
+        expect(result.cautions[0]).toContain('응답자 10명');
+        expect(result.cautions[1]).toBe(caution('모순 응답자 2명(모순 응답 3건): 2번(2건), 3번(1건)'));
+    });
+
+    it('문항을 표에서 찾지 못하면 문항 목록 없이 적는다', () => {
+        expect(analyzeKanoBrief(rows, 10, { respondentCount: 1, responseCount: 1, requirements: [{ requirementId: 'gone', count: 1 }] }).cautions[1])
+            .toBe(caution('모순 응답자 1명(모순 응답 1건)'));
+    });
+
+    it('모순 응답자가 없거나 요약이 없으면 적지 않는다', () => {
+        const base = analyzeKanoBrief(rows, 10).cautions;
+        expect(analyzeKanoBrief(rows, 10, null).cautions).toEqual(base);
+        expect(analyzeKanoBrief(rows, 10, { respondentCount: 0, responseCount: 0, requirements: [] }).cautions).toEqual(base);
+        expect(base.some(text => text.includes('모순 응답자'))).toBe(false);
+    });
+});

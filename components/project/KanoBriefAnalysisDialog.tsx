@@ -2,7 +2,7 @@
 // WS-7 화면 제목줄에서 '간략분석결과'를 팝업으로 보여 준다(그래프 아래 집계표까지 내려가지 않아도 열 수 있게).
 // 표를 보며 바로 대조할 수 있게 같은 번호를 쓰고, 캡처·PDF 에는 버튼이 찍히지 않게 한다.
 import { useMemo, useRef } from 'react';
-import { analyzeKanoBrief, KANO_LABELS, type KanoBriefInput, type KanoBriefItem, type MvpTier } from '@/lib/kano-brief-analysis';
+import { analyzeKanoBrief, KANO_LABELS, type KanoBriefInput, type KanoBriefItem, type KanoBriefQuestionable, type MvpTier } from '@/lib/kano-brief-analysis';
 
 const TIER_ORDER: MvpTier[] = ['must', 'attractive', 'second', 'later', 'review'];
 // 이유는 계수 용어를 모르는 멘티도 읽도록 '고객 반응 → 그래서 어떻게' 두 문장으로 쓴다.
@@ -55,11 +55,11 @@ function kanoText(item: KanoBriefItem) {
     return `${label}${item.tie ? ' =' : ' ≈'} ${KANO_LABELS[item.rival]}(${item.rival})`;
 }
 
-export default function KanoBriefAnalysisDialog({ rows }: { rows: Array<KanoBriefInput> }) {
+export default function KanoBriefAnalysisDialog({ rows, questionable = null }: { rows: Array<KanoBriefInput>; questionable?: KanoBriefQuestionable | null }) {
     const dialog = useRef<HTMLDialogElement>(null);
     // 응답자마다 모든 문항에 답하므로 문항별 응답 수의 최댓값을 응답자 수로 본다.
     const respondentCount = Math.max(0, ...rows.map(row => Object.values(row.counts).reduce((sum, count) => sum + count, 0)));
-    const analysis = useMemo(() => analyzeKanoBrief(rows, respondentCount), [rows, respondentCount]);
+    const analysis = useMemo(() => analyzeKanoBrief(rows, respondentCount, questionable), [rows, respondentCount, questionable]);
     const labels = TIER_LABELS[analysis.standardRule ? 'standard' : 'fallback'];
 
     return <>

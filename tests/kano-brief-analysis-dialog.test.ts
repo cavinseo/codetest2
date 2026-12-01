@@ -29,3 +29,11 @@ it('버튼과 팝업을 캡처 제외로 두고 분석 결과를 그린다', () 
 it('행이 없으면 버튼을 비활성화한다', () => {
     expect(renderToStaticMarkup(createElement(KanoBriefAnalysisDialog, { rows: [] }))).toMatch(/<button[^>]*disabled=""[^>]*>간략분석결과/);
 });
+
+it('모순 응답 요약을 받으면 주의할 점에 적는다', () => {
+    const html = renderToStaticMarkup(createElement(KanoBriefAnalysisDialog, {
+        rows: [{ requirementId: 'r1', name: '전자서명', counts: counts({ M: 8, Q: 2 }) }],
+        questionable: { respondentCount: 2, responseCount: 2, requirements: [{ requirementId: 'r1', count: 2 }] },
+    }));
+    expect(html).toMatch(/주의할 점[\s\S]*모순 응답자 2명\(모순 응답 2건\): 1번\(2건\)/);
+});
