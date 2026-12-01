@@ -100,14 +100,20 @@ export function readKanoOfflineRequirementIds(html: string, requirements: Requir
     return validateIds(ids, requirements);
 }
 
+// 폼을 만든 뒤 요구사항 문장의 띄어쓰기만 고쳐도("기능으로  원하는" → "기능으로 원하는") 문항을
+// 찾지 못해 업로드 전체가 거부됐다. 공백 차이는 같은 문장으로 본다.
+function sameSpacing(text: string): string {
+    return text.replace(/\s+/g, ' ').trim();
+}
+
 function headerRequirementId(header: string, requirements: Requirement[]): string {
     const embedded = header.match(/\{id:([^}]+)\}/);
     if (embedded) return embedded[1];
-    const text = header.replace(/^[👍👎\s]*/, '').replace(/^\[(?:긍정|부정)\]\s*/, '')
-        .replace(/^\[\d+-[12]\]\s*/, '').replace(/^\[[^\]]+\]\s*/, '').trim();
+    const text = sameSpacing(header.replace(/^[👍👎\s]*/, '').replace(/^\[(?:긍정|부정)\]\s*/, '')
+        .replace(/^\[\d+-[12]\]\s*/, '').replace(/^\[[^\]]+\]\s*/, ''));
     return uniqueId(requirements, row => {
         const pair = resolveKanoQuestionPair(row);
-        return [row.requirement, getKanoTopic(row.requirement), pair.positive, pair.negative].includes(text);
+        return [row.requirement, getKanoTopic(row.requirement), pair.positive, pair.negative].map(sameSpacing).includes(text);
     });
 }
 

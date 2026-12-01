@@ -100,3 +100,37 @@ it.each([['CSV', csvFile], ['xlsx', xlsxFile]])('생성한 폼의 응답 시트(
     expect(saved).toHaveLength(8);
     expect(saved).toEqual(expect.arrayContaining(expectedSaved()));
 });
+
+// 2026-12-01 블룸파일럿 실제 응답 시트에서 드러난 두 경우다.
+it('응답 시트 이메일의 대문자는 초대(소문자 저장)와 같은 사람으로 맞춰 응답 완료로 만든다', async () => {
+    const rows = sheetRows();
+    rows[1][1] = '  A@Example.TEST ';
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(rows), '설문지 응답 시트1');
+    const buffer = XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
+    const response = await upload(new File([new Uint8Array(buffer)], 'responses.xlsx'));
+
+    expect(response.status).toBe(200);
+    const where = { projectId: 'p1', email: { in: ['a@example.test', 'b@example.test'] } };
+    expect(tx.kanoSurveyInvitation.updateMany).toHaveBeenCalledWith({ where, data: { respondedAt: expect.any(Date), isUsed: true } });
+    const saved = tx.kanoResponse.createMany.mock.calls.flatMap(([arg]) => arg.data);
+    expect(new Set(saved.map((row: { respondentEmail: string }) => row.respondentEmail))).toEqual(new Set(['a@example.test', 'b@example.test']));
+});
+
+it('폼을 만든 뒤 요구사항 문장의 띄어쓰기만 달라져도 같은 문항으로 연결한다', async () => {
+    // 폼 머리글은 "빠른  주문" 처럼 두 칸, 저장된 요구사항은 한 칸·앞뒤 공백.
+    const spaced = REQUIREMENTS.map(row => ({ ...row, requirement: row.requirement.replace(/ /g, '  ') }));
+    const script = buildKanoGoogleFormScript(spaced, '테스트');
+    const titles: string[] = JSON.parse(script.match(/const questionTitles = (\[[\s\S]*?\]);/)![1]);
+    const rows = sheetRows();
+    rows[0] = ['타임스탬프', '이메일 주소', ...titles.map(title => title.replace(/^(\[\d+-[12]\])/, '$1 '))];
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(rows), '설문지 응답 시트1');
+    const buffer = XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
+    findManyRequirement.mockResolvedValue(REQUIREMENTS.map(row => ({ ...row, requirement: ` ${row.requirement} ` })));
+
+    const response = await upload(new File([new Uint8Array(buffer)], 'responses.xlsx'));
+    expect((await response.json()).error).toBeUndefined();
+    expect(response.status).toBe(200);
+    expect(tx.kanoResponse.createMany.mock.calls.flatMap(([arg]) => arg.data)).toEqual(expect.arrayContaining(expectedSaved()));
+});

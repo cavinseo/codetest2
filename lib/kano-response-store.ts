@@ -122,7 +122,10 @@ function buildKanoResponseRows(
 export async function persistKanoUploadAnswers(
     input: PersistKanoUploadInput
 ): Promise<PersistKanoUploadResult> {
-    const { projectId, invitedBy, writePolicy, requirements, answers, replaceExistingRespondents = false } = input;
+    const { projectId, invitedBy, writePolicy, requirements, replaceExistingRespondents = false } = input;
+    // 초대는 이메일을 소문자로 저장한다(kano/invite). 응답 시트의 "Kim@…" 을 그대로 쓰면 초대와 짝이
+    // 맞지 않아 그 초대는 응답 완료가 되지 않고 같은 사람의 초대가 하나 더 생겼다(2026-12-01 블룸파일럿).
+    const answers = input.answers.map(answer => ({ ...answer, respondentEmail: answer.respondentEmail.trim().toLowerCase() }));
     const knownIds = new Set(requirements.map(row => row.id));
     const requirementIds = answers.map(answer => answer.requirementId ?? requirements[answer.requirementIndex]?.id);
     if (requirementIds.some(id => !id || !knownIds.has(id))) throw new KanoQuestionOrderError();
