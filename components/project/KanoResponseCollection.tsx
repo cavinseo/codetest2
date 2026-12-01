@@ -6,7 +6,7 @@ import Link from 'next/link';
 import type { ToastType } from '@/components/HeaderToast';
 import UploadWritePolicyPrompt from './UploadWritePolicyPrompt';
 import { GOOGLE_FORMS_DISABLED_MESSAGE, GOOGLE_FORMS_INTEGRATION_ENABLED } from '@/lib/feature-flags';
-import type { ExcelUploadFormat, KanoResponseCollectionState } from './useKanoResponseCollection';
+import { FILE_COLLECT_ENABLED, type ExcelUploadFormat, type KanoResponseCollectionState } from './useKanoResponseCollection';
 
 export interface KanoResponseCollectionProps {
     projectId: string;
@@ -46,11 +46,12 @@ export default function KanoResponseCollection({
                 <button
                     type="button"
                     onClick={() => handleCollectModeChange('file')}
-                    disabled={isUploadingExcel || isUploadingOffline}
+                    disabled={!FILE_COLLECT_ENABLED || isUploadingExcel || isUploadingOffline}
+                    title={FILE_COLLECT_ENABLED ? undefined : '현재 사용할 수 없는 기능입니다.'}
                     className={`px-5 py-2 rounded-lg text-sm font-medium transition-all ${collectMode === 'file'
                         ? 'bg-primary-600 text-white shadow-sm'
                         : 'text-gray-400 hover:text-white hover:bg-white/[0.04]'
-                        }`}
+                        } ${FILE_COLLECT_ENABLED ? '' : 'opacity-40 cursor-not-allowed hover:text-gray-400 hover:bg-transparent'}`}
                 >
                     응답 파일로 업로드
                 </button>
