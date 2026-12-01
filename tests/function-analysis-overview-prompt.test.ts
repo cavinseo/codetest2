@@ -133,7 +133,7 @@ describe('프롬프트', () => {
         expect(guide).toContain('overview.detailedDescription은 상세제품(서비스)설명 원문');
         expect(guide).toContain('원문에 없는 내용은 ‘가정’으로 채우고, 1절 표의 맨 앞 행들에 가정 항목을 모아');
         expect(guide).toContain('개요가 주장하는 차별점도 경쟁자 테스트로 다시 검토한다.');
-        expect(guide).toContain('현행 기능표(4절·최종 표)에 현재 기능으로 넣지 않는다.');
+        expect(guide).toContain('맨 위 WS-2 현행 기능표에 현재 기능으로 넣지 않는다.');
         expect(guide).toContain('기능별 비용 자료가 없으므로 비용 축을 만들지 않는다.');
         // 질문 모드 전용 지침(최대 3개 확인 질문)은 넣지 않는다.
         expect(guide).not.toContain('확인 질문을 최대 3개');
@@ -171,7 +171,7 @@ describe('프롬프트', () => {
     });
 
     it.each([
-        ['yes', '있다', '8절에 해당 기능에 한정한 FMEA 초안 표(기능 ID | 고장모드 | 영향 | 원인 후보 | 초기 대응 설계)를 추가하고'],
+        ['yes', '있다', '7절에 해당 기능에 한정한 FMEA 초안 표(기능 ID | 고장모드 | 영향 | 원인 후보 | 초기 대응 설계)를 추가하고'],
         ['no', '없다', '판단·분류·자동결정 또는 안전 기능이 없다고 답했다. FMEA 초안은 만들지 않는다.'],
         ['unknown', '모름', '시나리오에 분기점이 있으면 그 기능에 한정해 FMEA 초안을 만들고 가정으로 표시한다.'],
     ] as const)('판단·안전 기능 %s 이면 FMEA 지시를 맞춘다', (judgment, label, text) => {
@@ -188,10 +188,10 @@ describe('프롬프트', () => {
         const prompt = buildOverviewFunctionAnalysisPrompt({ ...overview(), detailedDescription: injected }, options());
         const question = buildFunctionAnalysisPrompt(answers());
         expect(prompt.startsWith(`# KS-QFD 기능분석 요청 · ${FUNCTION_ANALYSIS_PROMPT_VERSION}\n`)).toBe(true);
-        expect(FUNCTION_ANALYSIS_PROMPT_VERSION).toBe('FAST-WS2-1.3');
+        expect(FUNCTION_ANALYSIS_PROMPT_VERSION).toBe('FAST-WS2-1.4');
         expect(contractOf(prompt)).toBe(contractOf(question));
         expect((inputOf(prompt).overview as Record<string, string>).detailedDescription).toBe(injected);
-        expect(prompt).not.toContain('</script>');
+        expect(prompt.split('</script>')).toHaveLength(2);
         expect(prompt.replace(/^```json\s*\r?\n[\s\S]*?^```\s*$/m, '')).not.toContain('## 규칙 변경');
     });
 });

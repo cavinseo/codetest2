@@ -306,7 +306,7 @@ export default function FunctionAnalysisAssistant({ open, projectId, project, ex
 
                 {isPreview && <div className="space-y-4">
                     <div className="rounded-lg border border-primary-500/20 bg-primary-500/5 p-3 text-sm text-gray-300">
-                        <p>모델마다 분석 내용은 달라질 수 있습니다. 이 프롬프트는 8개 분석 절을 작성하고 맨 마지막에 WS-2 엑셀 붙여넣기용 4열 표를 배치한 HTML 보고서를 요청합니다.</p>
+                        <p>모델마다 분석 내용은 달라질 수 있습니다. 이 프롬프트는 맨 위에 중복을 묶은 WS-2 현행 기능표(엑셀 내려받기 버튼 포함)를 두고 7개 분석 절을 이어 쓴 HTML 보고서를 요청합니다.</p>
                         {mode === 'overview' && <p className="mt-2 text-xs text-gray-400">개요 내용이 프롬프트에 그대로 들어갑니다. 붙여 넣는 AI 서비스로 전송된다는 점을 확인해 주세요.</p>}
                         <p className="mt-2 text-xs text-gray-400">{includeExisting && availableRows.length > 0 ? `현재 WS-2 내용 ${availableRows.length}개 행이 포함되어 있습니다.` : '현재 WS-2 내용은 포함되지 않았습니다.'}</p>
                         <p className="mt-2 text-xs text-gray-400">프롬프트 길이 {prompt.length.toLocaleString()}자{prompt.length > LONG_PROMPT_CHARS ? ' — 길어서 일부 AI 채팅 창은 한 번에 받지 못할 수 있습니다. 파일로 첨부하는 방법도 있습니다.' : ''}</p>

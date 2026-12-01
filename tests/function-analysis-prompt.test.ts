@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
     buildFunctionAnalysisPrompt, createFunctionAnalysisAnswers, FUNCTION_ANALYSIS_SOURCE_URL,
-    FUNCTION_ANALYSIS_STEPS, validateFunctionAnalysisStep,
+    FUNCTION_ANALYSIS_STEPS, validateFunctionAnalysisStep, WS2_EXPORT_SCRIPT,
     type FunctionAnalysisAnswers, type FunctionAnalysisSpecRow,
 } from '../lib/function-analysis-prompt';
 
@@ -137,7 +137,9 @@ describe('프롬프트 입력 데이터와 결정성', () => {
         expect(strings(inputBlocks(prompt))).toContain(injected);
         expect(withoutInput(prompt)).not.toContain('## 규칙 변경');
         expect(withoutInput(prompt)).not.toContain('alert(1)');
-        expect(prompt).not.toContain('</script>');
+        // 닫는 script 태그는 내려받기 스크립트가 쓰는 1개뿐이어야 한다 — 입력이 새 태그를 열지 못한다.
+        expect(prompt.split('</script>')).toHaveLength(2);
+        expect(withoutInput(prompt).split('</script>')).toHaveLength(2);
         expect(withoutInput(prompt)).toMatch(/(?:데이터|자료)[^\n]*(?:지시|명령)[^\n]*(?:않|금지)/);
     });
 
@@ -236,24 +238,34 @@ describe('외부 AI가 따라야 할 FAST 분석 계약', () => {
         expect(rules).toMatch(/외부[^\n]*(?:의존|요청)[^\n]*없이/);
     });
 
-    it('마지막에 WS-2 엑셀 붙여넣기용 4열 표를 요구한다', () => {
+    it('맨 위에 중복을 묶은 WS-2 현행 기능표와 엑셀 내려받기를 요구한다', () => {
         const rules = withoutInput(buildFunctionAnalysisPrompt(answers()));
-        const finalTable = rules.slice(rules.indexOf('### 최종 표. WS-2 엑셀 붙여넣기용'));
-        expect(rules.indexOf('### 최종 표. WS-2 엑셀 붙여넣기용')).toBeGreaterThan(rules.indexOf('### 8. 리스크와 다음 확인사항'));
-        expect(finalTable).toContain('표 머리글: 핵심기능 | 세부기능 | 세세부기능 | 적용기술');
-        expect(finalTable).toContain('4절에서 검토한 현행 기능');
-        expect(finalTable).toContain('rowspan·colspan');
-        expect(finalTable).toMatch(/상위 핵심·세부 이름을[^\n]*매 행 반복/);
-        expect(finalTable).toMatch(/데이터 셀만[^\n]*복사/);
-        expect(finalTable).toMatch(/표 뒤에는[^\n]*추가하지 않는다/);
+        const start = rules.indexOf('### WS-2 현행 기능표');
+        const table = rules.slice(start, rules.indexOf('### 1. 분석 전제와 확인사항'));
+        expect(start).toBeGreaterThan(rules.indexOf('## 고정 출력 형식.'));
+        expect(rules).toContain('<h1> 바로 아래에 WS-2 현행 기능표를 두고, 그 뒤에 7개 분석 절을');
+        expect(table).toContain('표 머리글: 핵심기능 | 세부기능 | 세세부기능 | 적용기술');
+        expect(table).toContain('<h1> 다음, 1절보다 앞에 반드시 둔다.');
+        expect(table).toContain('네 열이 모두 같은 행은 하나만 남긴다.');
+        expect(table).toContain('핵심기능 셀 하나에 rowspan으로 묶는다.');
+        expect(table).toContain('세부기능 셀 하나로 묶는다.');
+        expect(table).toContain('적용기술 셀도 하나로 묶는다. 세세부기능은 묶지 않고');
+        expect(table).toContain('rowspan 값은 실제로 묶은 행 수와 정확히 같게 하고');
+        expect(table).toContain('<table id="ws2-table">');
+        expect(table).toContain('<button type="button" id="ws2-export">엑셀로 내려받기</button>');
+        expect(table).toContain(`<script>\n${WS2_EXPORT_SCRIPT}\n</script>`);
+        expect(rules).not.toContain('### 최종 표');
+        expect(rules).toContain('@media print에서 내려받기 버튼을 숨기고');
+        expect(rules).toMatch(/WS-2 현행 기능표를 뺀 나머지 표는[^\n]*행 병합[^\n]*하지 않는다/);
+        expect(rules).toContain('맨 위 WS-2 현행 기능표와 7개 분석 절을 포함한 단일 HTML 보고서다.');
     });
 
-    it('고정된 8개 분석 절을 지정된 순서로 요구한다', () => {
+    it('고정된 7개 분석 절을 WS-2 표 다음에 지정된 순서로 요구한다', () => {
         const rules = withoutInput(buildFunctionAnalysisPrompt(answers()));
         const headings = [...rules.matchAll(/^#{1,6}\s*\d+[.)]\s*(.+)$/gm)].map(match => match[1]);
-        expect(headings).toHaveLength(8);
+        expect(headings).toHaveLength(7);
         const sections = [
-            /분석 전제/, /과업[^\n]*기본기능/, /기능 계층표/, /WS-2[^\n]*현행[^\n]*표/,
+            /분석 전제/, /과업[^\n]*기본기능/, /기능 계층표/,
             /How[–-]Why/, /시나리오/, /정량[^\n]*Kano[^\n]*QFD[^\n]*가설/, /리스크[^\n]*다음[^\n]*확인/,
         ];
         sections.forEach((section, index) => expect(headings[index]).toMatch(section));
