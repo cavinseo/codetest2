@@ -20,7 +20,7 @@ export default function KanoAnalysisPage() {
                     fetch(`/api/projects/${projectId}/kano/analysis`, { signal: controller.signal }),
                     fetch(`/api/projects/${projectId}/requirements`, { signal: controller.signal }),
                 ]);
-                if (analysisResponse.status === 403) throw new Error('Kano 분석은 담당 멘토와 관리자만 열람할 수 있습니다.');
+                if (analysisResponse.status === 403) throw new Error('Kano 분석은 프로젝트 멘티와 담당 멘토·관리자만 열람할 수 있습니다.');
                 if (!analysisResponse.ok || !requirementsResponse.ok) throw new Error('Kano 분석 결과를 불러오지 못했습니다. 화면을 새로고침해 주세요.');
                 const [analysis, requirements] = await Promise.all([analysisResponse.json(), requirementsResponse.json()]);
                 const names = new Map<string, string>(requirements.requirements.map((row: { id: string; requirement: string }) => [row.id, row.requirement]));

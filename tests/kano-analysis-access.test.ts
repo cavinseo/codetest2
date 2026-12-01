@@ -6,7 +6,7 @@ import { getKanoAnalysisAccess, isKanoAnalysisWorksheet } from '../lib/kano-anal
 
 const projectRoles: ProjectAccessRole[] = ['OWNER', 'EDITOR', 'COACH', 'ADMIN', 'VIEWER'];
 const cases: Array<[MemberRole, ProjectAccessRole, boolean, boolean]> = [
-    ...projectRoles.map(role => ['MENTEE', role, false, false] as [MemberRole, ProjectAccessRole, boolean, boolean]),
+    ...projectRoles.map(role => ['MENTEE', role, true, false] as [MemberRole, ProjectAccessRole, boolean, boolean]),
     ...projectRoles.map(role => ['MENTOR', role, role === 'EDITOR', role === 'EDITOR'] as [MemberRole, ProjectAccessRole, boolean, boolean]),
     ...projectRoles.map(role => ['PROGRAM_MANAGER', role, role === 'EDITOR', role === 'EDITOR'] as [MemberRole, ProjectAccessRole, boolean, boolean]),
     ...projectRoles.map(role => ['ADMIN', role, true, false] as [MemberRole, ProjectAccessRole, boolean, boolean]),
@@ -24,10 +24,10 @@ describe('Kano 분석 역할 판정', () => {
         expect(getKanoAnalysisAccess(access(systemRole, projectRole))).toEqual({ canRead, canEdit });
     });
 
-    it('멘티의 관리자 플래그만으로 시스템 역할 제한을 우회할 수 없다', () => {
+    it('멘티의 관리자 플래그만으로 수정 권한을 얻을 수 없다', () => {
         const actor = access('MENTEE', 'EDITOR');
         actor.user.isAdmin = true;
-        expect(getKanoAnalysisAccess(actor)).toEqual({ canRead: false, canEdit: false });
+        expect(getKanoAnalysisAccess(actor)).toEqual({ canRead: true, canEdit: false });
     });
 });
 

@@ -19,7 +19,7 @@ import { GET, PATCH } from '../app/api/projects/[id]/kano/analysis/route';
 const params = { params: Promise.resolve({ id: 'project' }) };
 const projectRoles: ProjectAccessRole[] = ['OWNER', 'EDITOR', 'COACH', 'ADMIN', 'VIEWER'];
 const cases: Array<[MemberRole, ProjectAccessRole, boolean, boolean]> = [
-    ...projectRoles.map(role => ['MENTEE', role, false, false] as [MemberRole, ProjectAccessRole, boolean, boolean]),
+    ...projectRoles.map(role => ['MENTEE', role, true, false] as [MemberRole, ProjectAccessRole, boolean, boolean]),
     ...projectRoles.map(role => ['MENTOR', role, role === 'EDITOR', role === 'EDITOR'] as [MemberRole, ProjectAccessRole, boolean, boolean]),
     ...projectRoles.map(role => ['PROGRAM_MANAGER', role, role === 'EDITOR', role === 'EDITOR'] as [MemberRole, ProjectAccessRole, boolean, boolean]),
     ...projectRoles.map(role => ['ADMIN', role, true, false] as [MemberRole, ProjectAccessRole, boolean, boolean]),
@@ -96,7 +96,7 @@ describe('Kano 상세 분석 조회 권한', () => {
 
 describe('Kano 관리용 요약 조회', () => {
     it.each([
-        ['MENTEE', 'OWNER', false, false], ['PROGRAM_MANAGER', 'VIEWER', false, false],
+        ['MENTEE', 'OWNER', true, false], ['PROGRAM_MANAGER', 'VIEWER', false, false],
         ['MENTOR', 'EDITOR', true, true], ['PROGRAM_MANAGER', 'EDITOR', true, true], ['ADMIN', 'OWNER', true, false],
     ] as Array<[MemberRole, ProjectAccessRole, boolean, boolean]>)('%s + %s는 응답 수와 권한만 받는다', async (systemRole, projectRole, canRead, canEdit) => {
         m.access.mockResolvedValue(actor(systemRole, projectRole));
@@ -113,7 +113,7 @@ describe('Kano 관리용 요약 조회', () => {
     it('빈 요약에는 개별 요구사항이나 통계 값을 추가하지 않는다', async () => {
         m.access.mockResolvedValue(actor('MENTEE', 'OWNER'));
         m.responses.mockResolvedValue([]);
-        expect(await (await GET(request('GET', '?view=summary'), params)).json()).toEqual({ canRead: false, canEdit: false, totalResponses: 0, uniqueRespondents: 0 });
+        expect(await (await GET(request('GET', '?view=summary'), params)).json()).toEqual({ canRead: true, canEdit: false, totalResponses: 0, uniqueRespondents: 0 });
         expect(m.requirements).not.toHaveBeenCalled();
         expectNoWrite();
     });

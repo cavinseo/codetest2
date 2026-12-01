@@ -62,7 +62,7 @@ export async function GET(
             });
         }
         if (!permissions.canRead) {
-            return NextResponse.json({ error: 'Kano 분석은 담당 멘토와 관리자만 열람할 수 있습니다.' }, { status: 403 });
+            return NextResponse.json({ error: 'Kano 분석은 프로젝트 멘티와 담당 멘토·관리자만 열람할 수 있습니다.' }, { status: 403 });
         }
 
         const projectResponses = await prisma.kanoResponse.findMany({

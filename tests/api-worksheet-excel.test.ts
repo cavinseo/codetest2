@@ -78,14 +78,31 @@ it('WS-4 저장값이 깨져 있어도 그 표만 비우고 엑셀 전체를 만
     expect(response.status).toBe(200);
 });
 
-it.each(['kano-aggregation', 'kano%2Fanalysis', 'timko'])('멘티는 %s 양식을 개별 다운로드할 수 없다', async worksheet => {
+// 멘티는 2026-12-01 부터 Kano 분석을 읽을 수 있어 분석 시트도 내려받는다. 미배정 매니저는 여전히 막는다.
+it.each(['kano-aggregation', 'kano%2Fanalysis', 'timko'])('멘티는 %s 양식을 개별 다운로드할 수 있다', async worksheet => {
+    const response = await GET(request(`?format=xlsx&worksheet=${worksheet}`), params);
+    expect(response.status).toBe(200);
+});
+
+it.each(['kano-aggregation', 'kano%2Fanalysis', 'timko'])('미배정 매니저는 %s 양식을 개별 다운로드할 수 없다', async worksheet => {
+    requireProjectAccess.mockResolvedValue({ role: 'VIEWER', user: { userId: 'manager', role: 'PROGRAM_MANAGER' } });
     const response = await GET(request(`?format=xlsx&worksheet=${worksheet}`), params);
     expect(response.status).toBe(403);
     expect(findUnique).not.toHaveBeenCalled();
 });
 
+it('멘티의 전체 엑셀에는 WS-7과 WS-8도 들어간다', async () => {
+    requireProjectAccess.mockResolvedValue({ role: 'OWNER', user: { userId: 'mentee', role: 'MENTEE' } });
+    const response = await GET(request('?format=xlsx'), params);
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(Buffer.from(await response.arrayBuffer()) as never);
+    const names = workbook.worksheets.map(sheet => sheet.name);
+    expect(names).toHaveLength(18);
+    expect(names).toContain('WS-7 Kano 분석 집계표');
+    expect(names).toContain('WS-8 TIMKO');
+});
+
 it.each([
-    { role: 'OWNER', user: { userId: 'mentee', role: 'MENTEE' } },
     { role: 'VIEWER', user: { userId: 'manager', role: 'PROGRAM_MANAGER' } },
 ])('분석 권한이 없으면 전체 엑셀에서 WS-7과 WS-8만 제외한다 ($user.role)', async access => {
     requireProjectAccess.mockResolvedValue(access);
