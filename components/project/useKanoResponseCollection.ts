@@ -20,10 +20,6 @@ export interface OfflineUploadFileResult {
 export type ExcelUploadFormat = 'template' | 'googleForms';
 export type KanoCollectMode = 'file' | 'offline' | 'googleForms';
 
-// '응답 파일로 업로드' 방식은 사용자 요청으로 막아 둔다(2026-12-01). 코드는 남겨 다시 열 때 이 값만
-// 바꾸면 되게 하고, 막혀 있는 동안에는 쓸 수 있는 오프라인 응답파일 방식으로 시작한다.
-export const FILE_COLLECT_ENABLED: boolean = false;
-
 export function useKanoResponseCollection(params: {
     projectId: string;
     projectName: string;
@@ -39,7 +35,7 @@ export function useKanoResponseCollection(params: {
     const [excelFile, setExcelFile] = useState<File | null>(null);
     const [pendingUpload, setPendingUpload] = useState<'excel' | 'offline' | null>(null);
     const [excelUploadFormat, setExcelUploadFormat] = useState<ExcelUploadFormat>('template');
-    const [collectMode, setCollectMode] = useState<KanoCollectMode>(FILE_COLLECT_ENABLED ? 'file' : 'offline');
+    const [collectMode, setCollectMode] = useState<KanoCollectMode>('file');
     const [offlineFiles, setOfflineFiles] = useState<File[]>([]);
     const [offlineResults, setOfflineResults] = useState<OfflineUploadFileResult[]>([]);
     const [isUploadingOffline, setIsUploadingOffline] = useState(false);
