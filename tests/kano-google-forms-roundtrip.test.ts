@@ -68,11 +68,11 @@ function xlsxFile(): File {
     return new File([new Uint8Array(buffer)], '테스트 Kano 설문 (응답).xlsx');
 }
 
-function upload(file: File) {
+function upload(file: File, writePolicy: 'append' | 'replace' = 'append') {
     const formData = new FormData();
     formData.append('file', file);
     formData.append('format', 'googleForms');
-    formData.append('writePolicy', 'append');
+    formData.append('writePolicy', writePolicy);
     return POST(new NextRequest('http://localhost/api/projects/p1/kano/upload-excel', { method: 'POST', body: formData }),
         { params: Promise.resolve({ id: 'p1' }) });
 }
@@ -204,4 +204,29 @@ it('긍정·부정 칸이 서로 다른 요구사항을 가리키면 건너뛰�
     const response = await upload(new File([new Uint8Array(XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' }) as Buffer)], 'r.xlsx'));
     expect(response.status).toBe(400);
     expect(tx.kanoResponse.createMany).not.toHaveBeenCalled();
+});
+
+it('지울 기존 데이터가 없어도 "기존 데이터 지우고 업로드"는 그냥 업로드한다', async () => {
+    // 응답은 없고, 아직 응답하지 않은 초대만 하나 있는 새 프로젝트다.
+    seedInvitations([{ id: 'invitation_pending', email: 'a@example.test' }]);
+    const response = await upload(xlsxFile(), 'replace');
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.message).toBe('2명 응답자의 8개 Kano 응답을 업로드했습니다.');
+    expect(body.writePolicy).toBe('replace');
+    // 지우기는 응답 전체와 '응답이 끝난' 초대만 대상으로 한다 — 비어 있으면 아무것도 지우지 않는다.
+    expect(tx.kanoResponse.deleteMany).toHaveBeenCalledExactlyOnceWith({ where: { projectId: 'p1' } });
+    expect(tx.kanoSurveyInvitation.deleteMany).toHaveBeenCalledExactlyOnceWith({ where: { projectId: 'p1', respondedAt: { not: null } } });
+    // 기존 응답이 있는지 묻는 충돌 검사(추가 방식 전용)는 하지 않는다.
+    expect(tx.kanoResponse.findMany).not.toHaveBeenCalled();
+    // 응답하지 않았던 초대는 남아 응답 완료가 되고, 초대가 없던 b 만 새로 만든다.
+    expect(tx.kanoSurveyInvitation.updateMany).toHaveBeenCalledExactlyOnceWith({
+        where: { projectId: 'p1', id: { in: ['invitation_pending'] } }, data: { respondedAt: expect.any(Date), isUsed: true },
+    });
+    expect(tx.kanoSurveyInvitation.createMany).toHaveBeenCalledExactlyOnceWith({
+        data: [expect.objectContaining({ email: 'b@example.test' })], skipDuplicates: true,
+    });
+    const saved = tx.kanoResponse.createMany.mock.calls.flatMap(([arg]) => arg.data);
+    expect(saved).toHaveLength(8);
 });
