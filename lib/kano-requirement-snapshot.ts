@@ -106,11 +106,16 @@ function sameSpacing(text: string): string {
     return text.replace(/\s+/g, ' ').trim();
 }
 
+/** 머리글에서 [1-1]·👍 [긍정]·[분류] 같은 앞 표시를 떼고 공백을 맞춘 질문 문장. */
+function questionTextOf(header: string): string {
+    return sameSpacing(header.replace(/^[👍👎\s]*/, '').replace(/^\[(?:긍정|부정)\]\s*/, '')
+        .replace(/^\[\d+-[12]\]\s*/, '').replace(/^\[[^\]]+\]\s*/, ''));
+}
+
 function headerRequirementId(header: string, requirements: Requirement[]): string {
     const embedded = header.match(/\{id:([^}]+)\}/);
     if (embedded) return embedded[1];
-    const text = sameSpacing(header.replace(/^[👍👎\s]*/, '').replace(/^\[(?:긍정|부정)\]\s*/, '')
-        .replace(/^\[\d+-[12]\]\s*/, '').replace(/^\[[^\]]+\]\s*/, ''));
+    const text = questionTextOf(header);
     return uniqueId(requirements, row => {
         const pair = resolveKanoQuestionPair(row);
         return [row.requirement, getKanoTopic(row.requirement), pair.positive, pair.negative].map(sameSpacing).includes(text);
@@ -124,27 +129,64 @@ function numberedRows(rows: unknown[][]): unknown[][] {
     return numbered;
 }
 
-export function readKanoExcelRequirementIds(workbook: XLSX.WorkBook, sheet: XLSX.WorkSheet, requirements: Requirement[]): string[] {
+/** 문항 순번별 요구사항 ID. null 은 현재 요구사항에서 찾지 못해 저장하지 않을 문항이다. */
+export interface KanoExcelQuestionLinks {
+    ids: (string | null)[];
+    /** 건너뛴 문항의 1부터 센 번호와 머리글 질문 문장. */
+    skipped: { number: number; question: string }[];
+}
+
+// 질문 문장으로 짝을 찾지 못한 문항은 그 문항만 건너뛴다(2026-12-01 사용자 결정). 폼을 만든 뒤 요구사항
+// 하나를 지우거나 고쳤다고 나머지 문항까지 모두 거부되면 아무도 응답 완료가 되지 않았다(블룸파일럿).
+// 건너뛸 뿐 다른 요구사항에 붙이지는 않으므로 답이 엉뚱한 문항에 들어가지 않는다. ID 스냅샷·질문목록
+// 시트가 있는 양식과 긍정·부정 칸 구성이 깨진 시트는 지금처럼 전체를 거부한다.
+export function readKanoExcelQuestionLinks(workbook: XLSX.WorkBook, sheet: XLSX.WorkSheet, requirements: Requirement[]): KanoExcelQuestionLinks {
     const snapshot = workbook.Sheets[KANO_ORDER_SHEET];
     if (snapshot) {
         const rows = XLSX.utils.sheet_to_json<unknown[]>(snapshot, { header: 1, defval: '' });
-        return validateIds(numberedRows(rows).map(row => row[1]), requirements);
+        return { ids: validateIds(numberedRows(rows).map(row => row[1]), requirements), skipped: [] };
     }
     const questionSheet = workbook.Sheets['Kano질문목록'];
     if (questionSheet) {
         const rows = XLSX.utils.sheet_to_json<unknown[]>(questionSheet, { header: 1, defval: '' });
         const ids = numberedRows(rows).map(row => uniqueId(requirements, req => req.requirement.trim() === String(row[1]).trim()));
-        return validateIds(ids, requirements);
+        return { ids: validateIds(ids, requirements), skipped: [] };
     }
     const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: '' });
     const headers = Object.keys(rows[0] ?? {}).filter(header => !/timestamp|타임스탬프|email|이메일|응답자|respondent/i.test(header));
     const negatives = headers.filter(header => kanoAnswerColumnSide(header) === 'negative');
     const positives = headers.filter(header => kanoAnswerColumnSide(header) === 'positive');
     if (!positives.length || positives.length !== negatives.length) throw new KanoQuestionOrderError();
+    const skipped: KanoExcelQuestionLinks['skipped'] = [];
     const ids = positives.map((header, index) => {
-        const id = headerRequirementId(header, requirements);
-        if (id !== headerRequirementId(negatives[index], requirements)) throw new KanoQuestionOrderError();
-        return id;
+        const positiveId = matchedRequirementId(header, requirements);
+        const negativeId = matchedRequirementId(negatives[index], requirements);
+        if (positiveId === null || negativeId === null) {
+            skipped.push({ number: index + 1, question: questionTextOf(header) });
+            return null;
+        }
+        // 둘 다 찾았는데 서로 다른 요구사항이면 열 순서가 어긋난 시트다 — 건너뛰지 않고 거부한다.
+        if (positiveId !== negativeId) throw new KanoQuestionOrderError();
+        return positiveId;
     });
-    return validateIds(ids, requirements);
+    const matched = ids.filter((id): id is string => id !== null);
+    validateIds(matched, requirements);
+    return { ids, skipped };
+}
+
+function matchedRequirementId(header: string, requirements: Requirement[]): string | null {
+    try {
+        const id = headerRequirementId(header, requirements);
+        // 머리글에 박힌 ID 가 지워진 요구사항이면 문장으로 못 찾은 것과 같이 건너뛴다.
+        return requirements.some(row => row.id === id) ? id : null;
+    } catch (error) {
+        if (error instanceof KanoQuestionOrderError) return null;
+        throw error;
+    }
+}
+
+export function readKanoExcelRequirementIds(workbook: XLSX.WorkBook, sheet: XLSX.WorkSheet, requirements: Requirement[]): string[] {
+    const links = readKanoExcelQuestionLinks(workbook, sheet, requirements);
+    if (links.skipped.length) throw new KanoQuestionOrderError();
+    return links.ids as string[];
 }

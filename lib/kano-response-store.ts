@@ -71,12 +71,29 @@ async function getStoredInvitationIds(
     respondentEmails: string[],
     respondedAt: Date
 ) {
-    await tx.kanoSurveyInvitation.updateMany({
-        where: { projectId, email: { in: respondentEmails } },
-        data: { respondedAt, isUsed: true },
-    });
-    await tx.kanoSurveyInvitation.createMany({
-        data: respondentEmails.map((email) => ({
+    // 초대 이메일은 지금은 소문자로 저장하지만, 그 이전 업로드가 시트의 "Kim@…" 을 그대로 만든 초대가
+    // 남아 있다(블룸파일럿). 응답자 이메일은 소문자로 맞췄으므로 초대도 대소문자 없이 짝지어야 그 초대가
+    // 응답 완료가 되고 같은 사람의 초대가 하나 더 생기지 않는다.
+    const invitationIdsOf = async () => {
+        const rows = await tx.kanoSurveyInvitation.findMany({ where: { projectId }, select: { id: true, email: true } });
+        const ids = new Map<string, string>();
+        for (const row of rows) {
+            const key = row.email.trim().toLowerCase();
+            if (!ids.has(key)) ids.set(key, row.id);
+        }
+        return ids;
+    };
+    const existing = await invitationIdsOf();
+    const matchedIds = respondentEmails.flatMap((email) => existing.get(email) ?? []);
+    if (matchedIds.length > 0) {
+        await tx.kanoSurveyInvitation.updateMany({
+            where: { projectId, id: { in: matchedIds } },
+            data: { respondedAt, isUsed: true },
+        });
+    }
+    const newEmails = respondentEmails.filter((email) => !existing.has(email));
+    if (newEmails.length > 0) await tx.kanoSurveyInvitation.createMany({
+        data: newEmails.map((email) => ({
             id: generateId('inv'),
             projectId,
             email,
@@ -89,11 +106,11 @@ async function getStoredInvitationIds(
         skipDuplicates: true,
     });
 
-    const storedInvitations = await tx.kanoSurveyInvitation.findMany({
-        where: { projectId, email: { in: respondentEmails } },
-        select: { id: true, email: true },
-    });
-    return new Map(storedInvitations.map((invitation) => [invitation.email, invitation.id]));
+    const stored = await invitationIdsOf();
+    return new Map(respondentEmails.flatMap((email) => {
+        const id = stored.get(email);
+        return id ? [[email, id] as const] : [];
+    }));
 }
 
 function buildKanoResponseRows(

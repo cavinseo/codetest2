@@ -1,4 +1,4 @@
-import { readKanoExcelRequirementIds, KanoQuestionOrderError } from '@/lib/kano-requirement-snapshot';
+import { readKanoExcelQuestionLinks, KanoQuestionOrderError, type KanoExcelQuestionLinks } from '@/lib/kano-requirement-snapshot';
 import { NextRequest, NextResponse } from 'next/server';
 import * as XLSX from 'xlsx';
 import { prisma } from '@/lib/prisma';
@@ -104,6 +104,13 @@ function parseByUploadFormat(
     return { answers: [], isMatrix: false };
 }
 
+// 건너뛴 문항을 알리지 않으면 응답 일부가 조용히 빠진 줄 모른다. 문장은 사용자가 만든 질문이라 짧게 자른다.
+function skippedQuestionNotice(skipped: KanoExcelQuestionLinks['skipped']): string {
+    if (!skipped.length) return '';
+    const shown = skipped.map(({ number, question }) => `${number}번 "${question.length > 30 ? `${question.slice(0, 30)}…` : question}"`).join(', ');
+    return ` 현재 고객요구사항에 없는 문항 ${skipped.length}개는 저장하지 않았습니다: ${shown}. 이 문항의 응답이 필요하면 같은 문장으로 요구사항을 다시 추가한 뒤 업로드하세요.`;
+}
+
 // 사용자에게 돌려줄 문구는 사용자가 올린 파일의 칸 값이다. 몇 개만, 짧게 보여 준다.
 function unreadableAnswerMessage(texts: string[]): string {
     const shown = texts.slice(0, 5).map(text => `"${text.length > 30 ? `${text.slice(0, 30)}…` : text}"`).join(', ');
@@ -158,7 +165,8 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
         }
 
         // 설문 배포 뒤 요구사항 순서가 바뀌어도 응답이 원래 문항에 붙도록 양식의 문항 스냅샷을 따른다.
-        const requirementIds = readKanoExcelRequirementIds(workbook, sheet, requirements);
+        const links = readKanoExcelQuestionLinks(workbook, sheet, requirements);
+        const requirementIds = links.ids;
         const parsed = parseByUploadFormat(sheet, requirementIds.length, uploadFormat);
         // 해석기는 못 읽은 칸이 든 문항을 건너뛴다. 일부만 저장되면 분석이 조용히
         // 틀어지므로(4·5점만 빠져 불만족 계수가 전부 0 이 된 사례) 아예 저장하지 않는다.
@@ -168,8 +176,12 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
                 return NextResponse.json({ error: unreadableAnswerMessage(unreadable), code: 'KANO_ANSWER_UNREADABLE' }, { status: 400 });
             }
         }
+        // 현재 요구사항에서 찾지 못한 문항(links.skipped)의 답은 저장하지 않는다.
         const answers = separateAnonymousRespondents(parsed.answers, newAnonymousBatchId())
-            .map(answer => ({ ...answer, requirementId: requirementIds[answer.requirementIndex] }));
+            .flatMap(answer => {
+                const requirementId = requirementIds[answer.requirementIndex];
+                return requirementId ? [{ ...answer, requirementId }] : [];
+            });
         if (answers.length === 0) {
             return NextResponse.json({ error: 'Kano 응답을 찾지 못했습니다. 전용 업로드 양식 또는 Google Forms 응답 시트의 1~5 점수/응답 텍스트를 확인하세요.' }, { status: 400 });
         }
@@ -185,7 +197,7 @@ export async function POST(request: NextRequest, props: { params: Promise<{ id: 
 
         return NextResponse.json({
             success: true,
-            message: `${respondentCount}명 응답자의 ${importedCount}개 Kano 응답을 업로드했습니다.`,
+            message: `${respondentCount}명 응답자의 ${importedCount}개 Kano 응답을 업로드했습니다.${skippedQuestionNotice(links.skipped)}`,
             respondentCount,
             importedCount,
             writePolicy,

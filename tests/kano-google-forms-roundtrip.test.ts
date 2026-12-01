@@ -77,11 +77,18 @@ function upload(file: File) {
         { params: Promise.resolve({ id: 'p1' }) });
 }
 
+// 초대 테이블을 흉내 낸다 — 업로드는 프로젝트 초대 전체를 읽어 대소문자 없이 짝짓고, 없는 사람만 만든다.
+let invitations: { id: string; email: string }[] = [];
+function seedInvitations(rows: { id: string; email: string }[]) { invitations = [...rows]; }
+
 beforeEach(() => {
+    invitations = [];
     findManyRequirement.mockResolvedValue(REQUIREMENTS);
     tx.kanoResponse.findMany.mockResolvedValue([]);
-    tx.kanoSurveyInvitation.findMany.mockImplementation(async ({ where }) =>
-        where.email.in.map((email: string) => ({ id: `invitation_${email}`, email })));
+    tx.kanoSurveyInvitation.findMany.mockImplementation(async () => [...invitations]);
+    tx.kanoSurveyInvitation.createMany.mockImplementation(async ({ data }: { data: { email: string }[] }) => {
+        invitations.push(...data.map(row => ({ id: `invitation_${row.email}`, email: row.email })));
+    });
 });
 afterEach(() => vi.clearAllMocks());
 
@@ -102,7 +109,9 @@ it.each([['CSV', csvFile], ['xlsx', xlsxFile]])('생성한 폼의 응답 시트(
 });
 
 // 2026-12-01 블룸파일럿 실제 응답 시트에서 드러난 두 경우다.
-it('응답 시트 이메일의 대문자는 초대(소문자 저장)와 같은 사람으로 맞춰 응답 완료로 만든다', async () => {
+it('응답 시트 이메일의 대문자는 초대와 대소문자 없이 짝지어 응답 완료로 만든다', async () => {
+    // 소문자 저장 이전 업로드가 시트 그대로 만든 대문자 초대가 남아 있는 경우다(블룸파일럿).
+    seedInvitations([{ id: 'invitation_legacy', email: 'A@Example.TEST' }]);
     const rows = sheetRows();
     rows[1][1] = '  A@Example.TEST ';
     const workbook = XLSX.utils.book_new();
@@ -111,10 +120,16 @@ it('응답 시트 이메일의 대문자는 초대(소문자 저장)와 같은 �
     const response = await upload(new File([new Uint8Array(buffer)], 'responses.xlsx'));
 
     expect(response.status).toBe(200);
-    const where = { projectId: 'p1', email: { in: ['a@example.test', 'b@example.test'] } };
-    expect(tx.kanoSurveyInvitation.updateMany).toHaveBeenCalledWith({ where, data: { respondedAt: expect.any(Date), isUsed: true } });
+    expect(tx.kanoSurveyInvitation.updateMany).toHaveBeenCalledExactlyOnceWith({
+        where: { projectId: 'p1', id: { in: ['invitation_legacy'] } }, data: { respondedAt: expect.any(Date), isUsed: true },
+    });
+    // 같은 사람의 초대를 하나 더 만들지 않는다.
+    expect(tx.kanoSurveyInvitation.createMany).toHaveBeenCalledExactlyOnceWith({
+        data: [expect.objectContaining({ email: 'b@example.test' })], skipDuplicates: true,
+    });
     const saved = tx.kanoResponse.createMany.mock.calls.flatMap(([arg]) => arg.data);
     expect(new Set(saved.map((row: { respondentEmail: string }) => row.respondentEmail))).toEqual(new Set(['a@example.test', 'b@example.test']));
+    expect(saved.filter((row: { invitationId: string }) => row.invitationId === 'invitation_legacy')).toHaveLength(4);
 });
 
 it('폼을 만든 뒤 요구사항 문장의 띄어쓰기만 달라져도 같은 문항으로 연결한다', async () => {
@@ -133,4 +148,60 @@ it('폼을 만든 뒤 요구사항 문장의 띄어쓰기만 달라져도 같은
     expect((await response.json()).error).toBeUndefined();
     expect(response.status).toBe(200);
     expect(tx.kanoResponse.createMany.mock.calls.flatMap(([arg]) => arg.data)).toEqual(expect.arrayContaining(expectedSaved()));
+});
+
+// 폼을 만든 뒤 요구사항 하나를 지우고 새 요구사항을 더한 경우(2026-12-01 블룸파일럿 운영 사례).
+it('현재 요구사항에 없는 문항은 그 문항만 건너뛰고 나머지를 저장하며 건너뛴 문항을 알린다', async () => {
+    findManyRequirement.mockResolvedValue([
+        ...REQUIREMENTS.slice(0, 3),
+        { id: 'r5', requirement: '새로 더한 요구사항', category: '기타', kanoPositiveQ: null, kanoNegativeQ: null },
+    ]);
+    const response = await upload(xlsxFile());
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(body.message).toBe('2명 응답자의 6개 Kano 응답을 업로드했습니다. 현재 고객요구사항에 없는 문항 1개는 저장하지 않았습니다: '
+        + '4번 "긍정 리뷰 먼저 보(이)라면 어떻게 생각하십니까?". 이 문항의 응답이 필요하면 같은 문장으로 요구사항을 다시 추가한 뒤 업로드하세요.');
+    const saved = tx.kanoResponse.createMany.mock.calls.flatMap(([arg]) => arg.data);
+    expect(saved).toHaveLength(6);
+    expect(saved).toEqual(expect.arrayContaining(expectedSaved().filter((_, index) => index % 4 !== 3)));
+    expect(saved.some((row: { requirementId: string }) => row.requirementId === 'r4' || row.requirementId === 'r5')).toBe(false);
+    // 건너뛴 문항이 있어도 응답자는 응답 완료가 된다.
+    expect(tx.kanoSurveyInvitation.createMany).toHaveBeenCalledExactlyOnceWith({
+        data: [expect.objectContaining({ email: 'a@example.test', respondedAt: expect.any(Date) }), expect.objectContaining({ email: 'b@example.test' })],
+        skipDuplicates: true,
+    });
+});
+
+it('건너뛴 문항의 긴 질문은 30자로 줄여 알린다', async () => {
+    const long = { id: 'r9', requirement: '가'.repeat(40), category: '기타', kanoPositiveQ: null, kanoNegativeQ: null };
+    const script = buildKanoGoogleFormScript([REQUIREMENTS[0], long], '테스트');
+    const titles: string[] = JSON.parse(script.match(/const questionTitles = (\[[\s\S]*?\]);/)![1]);
+    const rows = [['타임스탬프', '이메일 주소', ...titles], ['t', 'a@example.test', LABELS[0], LABELS[4], LABELS[0], LABELS[4]]];
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(rows), '설문지 응답 시트1');
+    findManyRequirement.mockResolvedValue([REQUIREMENTS[0]]);
+    const response = await upload(new File([new Uint8Array(XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' }) as Buffer)], 'r.xlsx'));
+    const { message } = await response.json();
+    expect(message).toContain(`2번 "${'가'.repeat(30)}…"`);
+    expect(message).toContain('문항 1개는');
+});
+
+it('모든 문항을 찾지 못하면 지금처럼 업로드 전체를 거부한다', async () => {
+    findManyRequirement.mockResolvedValue([{ id: 'r5', requirement: '전혀 다른 요구사항', category: '기타', kanoPositiveQ: null, kanoNegativeQ: null }]);
+    const response = await upload(xlsxFile());
+    expect(response.status).toBe(400);
+    expect((await response.json()).code).toBe('KANO_QUESTION_ORDER_UNKNOWN');
+    expect(tx.kanoResponse.createMany).not.toHaveBeenCalled();
+});
+
+it('긍정·부정 칸이 서로 다른 요구사항을 가리키면 건너뛰지 않고 거부한다', async () => {
+    const rows = sheetRows();
+    // 1번의 부정 칸 머리글을 2번 질문으로 바꿔 열 순서가 어긋난 시트를 만든다.
+    rows[0][3] = rows[0][5];
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(rows), '설문지 응답 시트1');
+    const response = await upload(new File([new Uint8Array(XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' }) as Buffer)], 'r.xlsx'));
+    expect(response.status).toBe(400);
+    expect(tx.kanoResponse.createMany).not.toHaveBeenCalled();
 });
