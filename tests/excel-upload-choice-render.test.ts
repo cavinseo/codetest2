@@ -45,10 +45,13 @@ async function openWorkbook() {
     await click('엑셀 분석');
     await click('분석 결과를 시스템에 반영');
 }
+// '응답 파일로 업로드' 탭은 막혀 있어(2026-12-01) Kano 엑셀 업로드는 같은 엔드포인트를 쓰는
+// Google Forms 탭으로 시험한다.
 async function openKano(offline = false) {
+    if (!offline) return openGoogleFormsUpload();
     await mount(KanoManager);
-    if (offline) await click('오프라인 응답파일 업로드');
-    await selectFile(offline ? 'input[accept=".html,.htm"]' : 'input[accept=".xlsx,.xls"]', offline ? 'response.html' : 'upload.xlsx');
+    await click('오프라인 응답파일 업로드');
+    await selectFile('input[accept=".html,.htm"]', 'response.html');
     await click('업로드');
 }
 async function openGoogleFormsUpload() {
@@ -88,7 +91,6 @@ const screens = [
     { name: 'WS-2', open: async () => { await mount(SpecTable); await selectFile(); }, endpoint: '/spec/upload-excel' },
     { name: 'WS-3', open: async () => { await mount(ProductAttributesTable); await selectFile(); }, endpoint: '/import' },
     { name: 'WS-5', open: async () => { await mount(RequirementsTable); await selectFile(); }, endpoint: '/import' },
-    { name: 'Kano 엑셀', open: () => openKano(), endpoint: '/kano/upload-excel' },
     { name: 'Kano HTML', open: () => openKano(true), endpoint: '/kano/upload-offline' },
     { name: 'Kano Google Forms', open: openGoogleFormsUpload, endpoint: '/kano/upload-excel' },
     { name: '전체 워크북', open: openWorkbook, endpoint: '/import' },

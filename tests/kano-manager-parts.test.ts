@@ -139,8 +139,8 @@ describe('useKanoResponseCollection', () => {
             collection.setExcelFile(new File(['x'], 'a.xlsx'));
             collection.setPendingUpload('excel');
         });
-        await act(async () => collection.handleCollectModeChange('offline'));
-        expect([collection.collectMode, collection.excelFile, collection.pendingUpload]).toEqual(['offline', null, null]);
+        await act(async () => collection.handleCollectModeChange('googleForms'));
+        expect([collection.collectMode, collection.excelFile, collection.pendingUpload]).toEqual(['googleForms', null, null]);
     });
 
     it('설문지가 없으면 응답을 가져오지 않는다', async () => {
@@ -165,12 +165,16 @@ it('분석 탭에 다녀와도 고른 응답 수집 방식이 남는다', async 
     await act(async () => root.render(createElement(KanoManager, { projectId: 'p1' })));
     // 처음 불러오기는 요청 여섯 개를 차례로 기다린다.
     for (let i = 0; i < 5; i++) await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
-    await click('오프라인 응답파일 업로드');
+    // '응답 파일로 업로드'는 막혀 있어 오프라인 방식으로 시작한다.
+    expect(button('응답 파일로 업로드').disabled).toBe(true);
+    expect(button('응답 파일로 업로드').title).toBe('현재 사용할 수 없는 기능입니다.');
     expect(container.textContent).toContain('오프라인 HTML 받기');
+    await act(async () => [...container.querySelectorAll('button')].find((item) => item.textContent?.startsWith('Google Forms 연동'))!.click());
+    expect(container.textContent).toContain('Google Forms 설문결과 업로드');
 
     await click('분석 결과');
     expect(container.textContent).toContain('아직 응답이 없습니다');
     await click('설문 관리로 이동');
 
-    expect(container.textContent).toContain('오프라인 HTML 받기');
+    expect(container.textContent).toContain('Google Forms 설문결과 업로드');
 });
