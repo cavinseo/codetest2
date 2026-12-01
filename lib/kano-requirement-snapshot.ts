@@ -3,6 +3,7 @@ import * as XLSX from 'xlsx';
 import { escapeHtml } from './html-escape';
 import { resolveKanoQuestionPair, type KanoSurveyRequirement } from './kano-survey-document';
 import { getKanoTopic } from './utils/korean-utils';
+import { kanoAnswerColumnSide } from './kano-answer-column';
 
 export const KANO_ORDER_SHEET = 'Kano문항연결';
 const OFFLINE_ORDER_ID = 'kano-requirement-order';
@@ -131,8 +132,8 @@ export function readKanoExcelRequirementIds(workbook: XLSX.WorkBook, sheet: XLSX
     }
     const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: '' });
     const headers = Object.keys(rows[0] ?? {}).filter(header => !/timestamp|타임스탬프|email|이메일|응답자|respondent/i.test(header));
-    const negatives = headers.filter(header => /부정|negative|dysfunctional|\[\d+-2\]/i.test(header));
-    const positives = headers.filter(header => !negatives.includes(header) && /긍정|positive|functional|\[\d+-1\]/i.test(header));
+    const negatives = headers.filter(header => kanoAnswerColumnSide(header) === 'negative');
+    const positives = headers.filter(header => kanoAnswerColumnSide(header) === 'positive');
     if (!positives.length || positives.length !== negatives.length) throw new KanoQuestionOrderError();
     const ids = positives.map((header, index) => {
         const id = headerRequirementId(header, requirements);

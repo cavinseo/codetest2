@@ -42,7 +42,8 @@
         "lib/worksheet-pdf-layout.ts",
         "lib/final-report-sections.ts",
         "lib/kano-brief-analysis.ts",
-        "lib/function-analysis-prompt.ts"
+        "lib/function-analysis-prompt.ts",
+        "lib/kano-answer-column.ts"
     ],
     "ignorePatterns": [
         ".claude/**",

@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto';
 import * as XLSX from 'xlsx';
 import type { KanoAnswer } from '@/lib/kano-algorithm';
+import { kanoAnswerColumnSide } from '@/lib/kano-answer-column';
 
 export type ParsedKanoUploadAnswer = {
     respondentEmail: string;
@@ -98,11 +99,11 @@ function firstAnswer(row: Record<string, unknown>, keys: string[]): KanoAnswer |
 }
 
 function isPositiveHeader(key: string): boolean {
-    return /\[?긍정\]?|positive|functional|\[\d+-1\]/i.test(key);
+    return kanoAnswerColumnSide(key) === 'positive';
 }
 
 function isNegativeHeader(key: string): boolean {
-    return /\[?부정\]?|negative|dysfunctional|\[\d+-2\]/i.test(key);
+    return kanoAnswerColumnSide(key) === 'negative';
 }
 
 function isAnswerColumnHeader(header: string): boolean {
@@ -140,11 +141,9 @@ export function parseGoogleFormsResponseRows(
     rows.forEach((row, rowIndex) => {
         const headers = Object.keys(row).filter((key) => key.trim() && !isMetaHeader(key));
         const negativeHeaders = headers.filter(isNegativeHeader);
-        // 부정 판정을 먼저 하고 그 열을 긍정 후보에서 뺀다. functional 이
-        // dysfunctional 의 부분문자열이라, 그냥 두면 영문 헤더에서 부정 열이
-        // 긍정 목록에도 들어가 요구사항 순서가 밀린다 — 2번 요구사항의 긍정 답으로
-        // 1번의 부정 답이 들어가는 식이라 분류가 통째로 뒤집힌다.
-        const positiveHeaders = headers.filter((key) => isPositiveHeader(key) && !isNegativeHeader(key));
+        // 한 열은 긍정·부정 중 한쪽으로만 분류된다(kano-answer-column). functional 이 dysfunctional 의
+        // 부분문자열이라 부정 열이 긍정 목록에도 들어가 순서가 밀리던 문제도 거기서 막는다.
+        const positiveHeaders = headers.filter(isPositiveHeader);
         const respondentEmail = getRespondentEmail(row, rowIndex);
 
         // 열 이름에 긍정·부정 표시가 있는 시트는 그 열만 쓴다. 표시 열의 빈칸을 위치 기준 열로
