@@ -186,21 +186,31 @@ describe('GET /api/projects/[id]/report/docx', () => {
         }] });
     });
 
-    it('초안 권한이 없으면 403이고 임의 문서 POST도 차단한다', async () => {
+    it('멘티는 저장된 초안은 받지 못하지만 직접 만든 보고서는 멘토 완료 없이 Word 로 바꿀 수 있다', async () => {
         requireProjectAccess.mockResolvedValue({ user: { userId: 'owner', role: 'MENTEE' }, role: 'OWNER' });
         expect((await get('draft')).status).toBe(403);
-        expect((await call()).status).toBe(403);
         expect(findReport).not.toHaveBeenCalled();
+        expect(renderFinalReportDocx).not.toHaveBeenCalled();
+        const res = await call();
+        expect(res.status).toBe(200);
+        expect(renderFinalReportDocx).toHaveBeenCalledWith(MODEL);
+        // 화면 문서 변환은 저장소의 보고서를 읽지 않는다.
+        expect(findReport).not.toHaveBeenCalled();
+    });
+
+    it('멘티가 보낸 문서도 형식 검사를 거친다', async () => {
+        requireProjectAccess.mockResolvedValue({ user: { userId: 'owner', role: 'MENTEE' }, role: 'OWNER' });
+        expect((await call({ title: '결과보고서' })).status).toBe(400);
         expect(renderFinalReportDocx).not.toHaveBeenCalled();
     });
 
-    it('관리자는 저장된 초안을 다운로드할 수 있지만 임의 본문 POST는 거부한다', async () => {
+    it('관리자는 저장된 초안과 화면 문서를 모두 내려받을 수 있다', async () => {
         requireProjectAccess.mockResolvedValue({ user: { userId: 'admin', role: 'ADMIN' }, role: 'OWNER' });
         findReport.mockResolvedValue({ draft: { free: {
             productImageDataUrl: null, productImageWidthPx: null, productImageHeightPx: null,
             marketDefinition: '', targetCustomer: '', finalSpecExplanation: '', improvedProductName: '', improvedProductDescription: '',
         }, document: MODEL, previewNeedsRefresh: false } });
         expect((await get('draft')).status).toBe(200);
-        expect((await call()).status).toBe(403);
+        expect((await call()).status).toBe(200);
     });
 });

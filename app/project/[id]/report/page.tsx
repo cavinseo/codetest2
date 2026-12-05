@@ -1,5 +1,6 @@
 'use client';
-// 배정 멘토의 보고서 초안을 저장하고 완료한 문서만 참여자에게 공개한다.
+// 배정 멘토의 보고서 초안을 저장하고 완료한 문서를 참여자에게 공개한다.
+// 멘티는 멘토 완료를 기다리지 않고 자기 워크시트로 보고서를 만들어 열람·출력할 수 있다(저장하지 않는다).
 // 화면의 문서 모델을 서버에 보내 Word 파일로 직렬화한다.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
@@ -14,6 +15,7 @@ import { buildFinalReportModel, hasProductOverviewSource, hasWorksheetImageSlot,
 import { downloadBlobAsFile } from '@/lib/file-download';
 import { applyBlockEdit, countEditedBlocks, withEditedBlocks, type BlockEdit } from '@/lib/final-report-edit';
 import { EMPTY_REPORT_FREE_INPUT, REPORT_MAX_BYTES, type ReportDraft } from '@/lib/final-report-payload';
+import type { WorksheetAnalysis } from '@/lib/mentor-worksheet-analysis';
 import { optimizeReportImage } from '@/lib/final-report-image';
 import { captureWorksheetNode, waitForWorksheetReady } from '@/lib/worksheet-capture';
 import { reportOutputDate } from '@/lib/final-report-layout';
@@ -43,6 +45,12 @@ interface ReportResponse extends ReportMetadata {
     draft?: ReportDraft | null;
     document?: FinalReportModel | null;
 }
+interface SelfReportInputs {
+    free: FinalReportFreeInput;
+    worksheetAnalysis: WorksheetAnalysis | null;
+    excludedWorksheets: ReportWorksheetId[];
+}
+type ReportView = 'draft' | 'published' | 'self';
 interface ReportNavigation extends EventTarget {
     currentEntry: { key: string } | null;
     traverseTo(key: string): { finished: Promise<unknown> };
@@ -53,7 +61,7 @@ interface ReportNavigateEvent extends Event {
 }
 type PendingNavigation = { historyKey: string } | { href: string; replace?: boolean };
 
-async function requestReport(url: string, method = 'GET', body?: string): Promise<ReportResponse> {
+async function requestReport<T = ReportResponse>(url: string, method = 'GET', body?: string): Promise<T> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 60000);
     try {
@@ -131,7 +139,9 @@ export default function FinalReportPage() {
     const reportUrl = `/api/projects/${projectId}/report`;
     const [report, setReport] = useState<ReportResponse | null>(null);
     const [initialError, setInitialError] = useState<string | null>(null);
-    const [activeView, setActiveView] = useState<'draft' | 'published'>('published');
+    const [activeView, setActiveView] = useState<ReportView>('published');
+    const [selfInputs, setSelfInputs] = useState<SelfReportInputs | null>(null);
+    const [selfDocument, setSelfDocument] = useState<FinalReportModel | null>(null);
     const [publishedDocument, setPublishedDocument] = useState<FinalReportModel | null>(null);
     const [publishedAt, setPublishedAt] = useState<string | null>(null);
     const [payloads, setPayloads] = useState<Record<string, unknown> | null>(null);
@@ -196,6 +206,8 @@ export default function FinalReportPage() {
         setInitialError(null);
         setPayloads(null);
         setHasLocalChanges(false);
+        setSelfInputs(null);
+        setSelfDocument(null);
         void requestReport(reportUrl).then(data => {
             if (cancelled) return;
             setReport(data);
@@ -296,7 +308,8 @@ export default function FinalReportPage() {
         if (field.key === 'finalSpecExplanation') return worksheetAnalysis?.['target-spec'] === undefined;
         return worksheetAnalysis?.['tech-roadmap'] === undefined;
     });
-    const shownDocument = activeView === 'published' ? publishedDocument : draft;
+    const selfView = activeView === 'self';
+    const shownDocument = activeView === 'published' ? publishedDocument : selfView ? selfDocument : draft;
     const editedCount = previewBaseline && draft ? countEditedBlocks(previewBaseline.blocks, draft.blocks) : 0;
 
     function begin(label: string) {
@@ -373,6 +386,37 @@ export default function FinalReportPage() {
             setHasLocalChanges(true);
             showToast('미리보기를 만들었습니다. 내용을 확인하고 저장하거나 완료해 주세요.');
         } catch (error) { fail(error, '미리보기 생성에 실패했습니다.'); }
+        finally { finish(); }
+    }
+    async function openSelfReport() {
+        if (!begin('보고서 입력 불러오는 중...')) return;
+        try {
+            const data = await requestReport<{ inputs: SelfReportInputs }>(`${reportUrl}?view=self`);
+            setSelfInputs(data.inputs);
+            setActiveView('self');
+            setCaptureRevision(revision => revision + 1);
+        } catch (error) { fail(error, '보고서 입력을 불러오지 못했습니다.'); return; }
+        finally { finish(); }
+        await loadWorksheets();
+    }
+    async function handleBuildSelf() {
+        if (!worksheets || !selfInputs || worksheetsLoading || failedKeys.length || !begin('보고서 만드는 중...')) return;
+        try {
+            const images: CapturedWorksheetImage[] = [];
+            const { usesSampleTemplate, targets } = reportCaptureTargets(false, null, worksheets, selfInputs.excludedWorksheets);
+            for (const [index, [id, title]] of targets.entries()) {
+                setProgress(`${index + 1}/${targets.length} 그림 만드는 중...`);
+                images.push(await captureReportImage(captureStage.current, id, title, Boolean(usesSampleTemplate && id === 'kano-aggregation')));
+            }
+            setProgress('문서 만드는 중...');
+            const project = overviewSource;
+            setSelfDocument(buildFinalReportModel({
+                ...project,
+                projectName: project?.name ?? '프로젝트', description: project?.description ?? null,
+                companyName: report?.companyName ?? null, coachName: report?.mentorName ?? null, generatedAt: reportOutputDate(),
+            }, worksheets, selfInputs.free, images, selfInputs.worksheetAnalysis ?? undefined, selfInputs.excludedWorksheets));
+            showToast('보고서를 만들었습니다. Word 또는 PDF로 내려받을 수 있습니다.');
+        } catch (error) { fail(error, '보고서 생성에 실패했습니다.'); }
         finally { finish(); }
     }
     async function handleRefreshTables() {
@@ -465,7 +509,8 @@ export default function FinalReportPage() {
         if (!shownDocument || !begin('Word 문서 만드는 중...')) return;
         try {
             const endpoint = `/api/projects/${projectId}/report/docx`;
-            const res = editing
+            // 저장되지 않은 화면 문서(멘토 교정본·멘티 직접 생성본)는 본문을 보내 변환한다.
+            const res = editing || selfView
                 ? await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(shownDocument) })
                 : await fetch(`${endpoint}?view=${activeView}`);
@@ -502,12 +547,14 @@ export default function FinalReportPage() {
         <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
                 <h1 className="text-2xl font-display font-bold text-white">결과보고서</h1>
-                <p className="mt-1 text-sm text-gray-400">{activeView === 'published' ? '멘토가 완료한 결과보고서입니다.' : editing ? '배정 멘토가 작성하고 완료하면 멘티에게 공개됩니다.' : '저장된 초안을 열람하고 있습니다. 배정 멘토만 작성·완료할 수 있습니다.'}</p>
+                <p className="mt-1 text-sm text-gray-400">{selfView ? '내 워크시트로 직접 만든 결과보고서입니다. 멘토 완료 없이 열람·출력할 수 있으며 저장되지 않습니다.' : activeView === 'published' ? '멘토가 완료한 결과보고서입니다.' : editing ? '배정 멘토가 작성하고 완료하면 멘티에게 공개됩니다.' : '저장된 초안을 열람하고 있습니다. 배정 멘토만 작성·완료할 수 있습니다.'}</p>
                 {report.mentorName && <p className="mt-1 text-sm text-gray-400">배정 멘토 {report.mentorName}</p>}
             </div>
             <div className="flex flex-wrap items-center gap-2">
                 <Link href={`/project/${projectId}`} className="btn-secondary text-sm">워크시트로</Link>
                 {report.view === 'draft' && activeView === 'published' && <button disabled={progress !== null} onClick={() => setActiveView('draft')} className="btn-secondary text-sm">{report.canEdit ? '초안 작성으로' : '초안 보기'}</button>}
+                {!report.canEdit && !selfView && <button disabled={progress !== null} onClick={() => void openSelfReport()} className="btn-primary text-sm disabled:opacity-50">내 워크시트로 만들기</button>}
+                {selfView && <button disabled={progress !== null} onClick={() => void showPublished()} className="btn-secondary text-sm disabled:opacity-50">완료본 보기</button>}
                 {report.hasPublishedReport && activeView === 'draft' && <button disabled={progress !== null} onClick={() => void showPublished()} className="btn-secondary text-sm">현재 공개본 보기</button>}
                 {editing && <>
                     <button disabled={progress !== null} onClick={() => void handleSave()} className="btn-secondary text-sm disabled:opacity-50">초안 저장</button>
@@ -524,7 +571,16 @@ export default function FinalReportPage() {
             <p>{hasLocalChanges ? '아직 저장하지 않은 변경사항이 있습니다.' : report.updatedAt ? `마지막 저장 ${new Date(report.updatedAt).toLocaleString('ko-KR')}` : '아직 저장된 초안이 없습니다.'}</p>
             <p>{report.hasPublishedReport ? (report.hasUnpublishedChanges || hasLocalChanges ? '수정 중에도 기존 완료본은 계속 공개됩니다. 다시 완료하면 새 문서로 교체됩니다.' : '현재 저장한 문서가 멘티에게 공개되어 있습니다.') : '멘토가 완료하기 전에는 멘티에게 보고서가 공개되지 않습니다.'}</p>
         </div>}
-        {activeView === 'published' && <p className="text-sm text-gray-400">{publishedDocument ? `완료일 ${publishedAt ? new Date(publishedAt).toLocaleString('ko-KR') : ''}` : '아직 완료된 결과보고서가 없습니다. 멘토가 완료하면 이 화면에서 열람할 수 있습니다.'}</p>}
+        {activeView === 'published' && <p className="text-sm text-gray-400">{publishedDocument ? `완료일 ${publishedAt ? new Date(publishedAt).toLocaleString('ko-KR') : ''}` : `아직 완료된 결과보고서가 없습니다. 멘토가 완료하면 이 화면에서 열람할 수 있습니다.${report.canEdit ? '' : ' 기다리지 않고 ‘내 워크시트로 만들기’로 바로 만들어 출력할 수도 있습니다.'}`}</p>}
+
+        {selfView && <div className="card space-y-3 text-sm text-gray-400">
+            <p>현재 워크시트 저장값과 멘토가 저장한 분석으로 보고서를 만듭니다. 만든 문서는 이 화면에서만 쓰이고 서버에 저장되지 않습니다.</p>
+            <div className="flex flex-wrap items-center gap-3">
+                <button onClick={() => void handleBuildSelf()} disabled={progress !== null || worksheetsLoading || !worksheets || failedKeys.length > 0} className="btn-primary text-sm disabled:opacity-50">{selfDocument ? '보고서 다시 만들기' : '보고서 만들기'}</button>
+                {worksheetsLoading && <p role="status">워크시트 불러오는 중 {loadedCount}/11</p>}
+                {failedKeys.length > 0 && !worksheetsLoading && <p role="alert" className="text-amber-300">워크시트 {failedKeys.length}개를 불러오지 못해 보고서를 만들 수 없습니다. ({failedKeys.join(', ')})</p>}
+            </div>
+        </div>}
 
         {editing && <>
             <fieldset disabled={progress !== null} className="card space-y-4">
@@ -575,7 +631,7 @@ export default function FinalReportPage() {
 
         {shownDocument && <section className="card space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-                <div><h2 className="text-lg font-semibold text-white">{editing ? '미리보기 · 교정' : activeView === 'published' ? '완료 보고서' : '저장된 초안'}</h2>
+                <div><h2 className="text-lg font-semibold text-white">{editing ? '미리보기 · 교정' : selfView ? '내 워크시트로 만든 보고서' : activeView === 'published' ? '완료 보고서' : '저장된 초안'}</h2>
                     {editing && <p className="mt-1 text-sm text-gray-400">문서의 칸을 눌러 교정할 수 있습니다. 교정은 보고서에만 저장됩니다.{editedCount > 0 && <span className="ml-1 text-amber-300">{editedCount}곳 교정함</span>}</p>}
                 </div>
                 {editing && <button onClick={() => { setDraft(previewBaseline); setHasLocalChanges(true); }} disabled={progress !== null || editedCount === 0} className="btn-secondary text-sm disabled:opacity-40">미리보기 기준으로 되돌리기</button>}
@@ -596,7 +652,7 @@ export default function FinalReportPage() {
             <dl className="space-y-3">{FREE_FIELDS.map(field => <div key={field.key}><dt className="text-sm font-semibold text-gray-300">{field.label}</dt><dd className="mt-1 whitespace-pre-wrap break-words text-sm text-gray-400">{String(freeInput[field.key] || '입력 없음')}</dd></div>)}</dl>
         </section>}
 
-        {editing && !worksheetsLoading && worksheets && <div ref={captureStage}>
+        {(editing || selfView) && !worksheetsLoading && worksheets && <div ref={captureStage}>
             <FinalReportCaptureStage projectId={projectId} kanoPoints={kanoPoints} requirementCount={worksheets.requirements.length} revision={captureRevision} disabled={progress !== null} />
         </div>}
 

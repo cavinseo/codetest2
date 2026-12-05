@@ -1,4 +1,4 @@
-// 배정 멘토의 결과보고서 초안을 저장하고 완료한 문서만 멘티에게 공개한다.
+// 배정 멘토의 결과보고서 초안을 저장·완료하고, 멘티에게는 완료본과 직접 생성용 입력을 제공한다.
 import { NextRequest, NextResponse } from 'next/server';
 import type { FinalReport, Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
@@ -69,6 +69,16 @@ export async function GET(request: NextRequest, props: Props) {
                 analysis: worksheetAnalysis(draft.success ? draft.data : undefined, worksheetId) });
         }
         const report = await prisma.finalReport.findUnique({ where: { projectId: id } });
+        if (request.nextUrl.searchParams.get('view') === 'self') {
+            // 멘토 완료(승인)를 기다리지 않고 멘티가 자기 워크시트로 보고서를 만들 수 있게 저장된 입력만 준다.
+            // 멘토가 교정한 문서 본문은 완료 전까지 공개하지 않으므로 document 는 넣지 않는다.
+            const draft = reportDraftSchema.safeParse(report?.draft);
+            const saved = draft.success ? draft.data : undefined;
+            return json({ canEdit: actor.canEdit, mentorName: actor.mentorName, companyName: actor.companyName, view: 'self',
+                hasPublishedReport: report?.published != null, publishedAt: report?.publishedAt ?? null,
+                inputs: { free: saved?.free ?? EMPTY_REPORT_FREE_INPUT, worksheetAnalysis: saved?.worksheetAnalysis ?? null,
+                    excludedWorksheets: saved?.excludedWorksheets ?? [] } });
+        }
         const view = actor.canReadDraft && request.nextUrl.searchParams.get('view') !== 'published' ? 'draft' : 'published';
         const common = { canEdit: actor.canEdit, mentorName: actor.mentorName, companyName: actor.companyName, view,
             hasPublishedReport: report?.published != null, publishedAt: report?.publishedAt ?? null,

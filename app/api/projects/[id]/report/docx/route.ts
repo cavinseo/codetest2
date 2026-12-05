@@ -47,12 +47,12 @@ export async function GET(request: NextRequest, props: { params: Promise<{ id: s
     return download(storedDocument, projectId);
 }
 
-// 저장하지 않은 교정본은 배정 멘토만 내려받을 수 있다.
+// 화면에서 만든 문서를 그대로 Word 로 바꾼다. 멘티도 멘토 완료 없이 자기 워크시트로 만든 보고서를
+// 내려받아야 하므로 프로젝트 접근 권한만 요구한다. 저장소는 건드리지 않고 본문 크기·형식만 검사한다.
 export async function POST(request: NextRequest, props: { params: Promise<{ id: string }> }) {
     const { id: projectId } = await props.params;
     const actor = await getFinalReportAccess(request, projectId);
     if (actor instanceof NextResponse) return actor;
-    if (!actor.canEdit) return NextResponse.json({ error: '배정된 멘토만 초안을 내려받을 수 있습니다.' }, { status: 403 });
 
     try {
         if (Number(request.headers.get('content-length')) > REPORT_MAX_BYTES) {

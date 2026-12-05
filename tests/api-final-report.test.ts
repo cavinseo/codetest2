@@ -1,7 +1,7 @@
-// 배정 멘토만 보고서를 저장·완료하고 일반 열람자에게는 완료본만 공개되는지 검증한다.
+// 배정 멘토만 보고서를 저장·완료하고, 일반 열람자에게는 완료본과 직접 생성용 입력만 공개되는지 검증한다.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest, NextResponse } from 'next/server';
-import type { ReportDraft } from '../lib/final-report-payload';
+import { EMPTY_REPORT_FREE_INPUT, type ReportDraft } from '../lib/final-report-payload';
 import { finalReportSourceRevision } from '../lib/final-report-source-revision';
 
 const m = vi.hoisted(() => ({
@@ -226,6 +226,31 @@ describe('초안과 공개본 조회 분리', () => {
         expect(serialized).not.toContain('비공개 초안 본문');
         expect(serialized).not.toContain('공개 전 시장 메모');
         expect(serialized).not.toContain('SECRETIMAGE');
+    });
+
+    it.each([
+        ['MENTEE', MENTEE, 'OWNER'],
+        ['MENTEE', 'participant', 'EDITOR'],
+        ['MENTOR', MENTOR, 'COACH'],
+    ])('%s(%s)는 view=self로 멘토 완료 없이 직접 생성용 입력을 받되 초안 문서는 받지 않는다', async (role, id, projectRole) => {
+        auth(role, id, projectRole);
+        record = existingReport();
+        record.draft.worksheetAnalysis = { spec: { analysis: '저장된 멘토 분석' } };
+        record.draft.excludedWorksheets = ['ws-15'];
+        const body = await read('self');
+        expect(body).toMatchObject({ view: 'self', hasPublishedReport: false, mentorName: '배정 멘토',
+            inputs: { free: record.draft.free, worksheetAnalysis: { spec: { analysis: '저장된 멘토 분석' } }, excludedWorksheets: ['ws-15'] } });
+        expect(body).not.toHaveProperty('draft');
+        expect(body).not.toHaveProperty('document');
+        expect(JSON.stringify(body)).not.toContain('비공개 초안 본문');
+        expectNoWrite();
+    });
+
+    it('보고서가 없거나 형식이 깨졌으면 view=self는 빈 입력을 준다', async () => {
+        auth('MENTEE', MENTEE, 'OWNER');
+        expect((await read('self')).inputs).toEqual({ free: EMPTY_REPORT_FREE_INPUT, worksheetAnalysis: null, excludedWorksheets: [] });
+        record = { ...existingReport(), draft: { broken: true } as unknown as ReportDraft };
+        expect((await read('self')).inputs).toEqual({ free: EMPTY_REPORT_FREE_INPUT, worksheetAnalysis: null, excludedWorksheets: [] });
     });
 
     it('일반 프로젝트 참여자는 draft를 요청해도 기존 완료본만 받는다', async () => {
