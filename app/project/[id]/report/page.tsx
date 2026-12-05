@@ -414,7 +414,8 @@ export default function FinalReportPage() {
                 ...project,
                 projectName: project?.name ?? '프로젝트', description: project?.description ?? null,
                 companyName: report?.companyName ?? null, coachName: report?.mentorName ?? null, generatedAt: reportOutputDate(),
-            }, worksheets, selfInputs.free, images, selfInputs.worksheetAnalysis ?? undefined, selfInputs.excludedWorksheets));
+            }, worksheets, selfInputs.free, images, selfInputs.worksheetAnalysis ?? undefined, selfInputs.excludedWorksheets,
+                { omitEmptyMentorAnalysis: true }));
             showToast('보고서를 만들었습니다. Word 또는 PDF로 내려받을 수 있습니다.');
         } catch (error) { fail(error, '보고서 생성에 실패했습니다.'); }
         finally { finish(); }
@@ -574,7 +575,7 @@ export default function FinalReportPage() {
         {activeView === 'published' && <p className="text-sm text-gray-400">{publishedDocument ? `완료일 ${publishedAt ? new Date(publishedAt).toLocaleString('ko-KR') : ''}` : `아직 완료된 결과보고서가 없습니다. 멘토가 완료하면 이 화면에서 열람할 수 있습니다.${report.canEdit ? '' : ' 기다리지 않고 ‘내 워크시트로 만들기’로 바로 만들어 출력할 수도 있습니다.'}`}</p>}
 
         {selfView && <div className="card space-y-3 text-sm text-gray-400">
-            <p>현재 워크시트 저장값과 멘토가 저장한 분석으로 보고서를 만듭니다. 만든 문서는 이 화면에서만 쓰이고 서버에 저장되지 않습니다.</p>
+            <p>현재 워크시트 저장값으로 보고서를 만듭니다. 멘토가 저장한 분석이 있으면 함께 넣고, 없으면 그 자리는 빼고 만듭니다. 만든 문서는 이 화면에서만 쓰이고 서버에 저장되지 않습니다.</p>
             <div className="flex flex-wrap items-center gap-3">
                 <button onClick={() => void handleBuildSelf()} disabled={progress !== null || worksheetsLoading || !worksheets || failedKeys.length > 0} className="btn-primary text-sm disabled:opacity-50">{selfDocument ? '보고서 다시 만들기' : '보고서 만들기'}</button>
                 {worksheetsLoading && <p role="status">워크시트 불러오는 중 {loadedCount}/11</p>}

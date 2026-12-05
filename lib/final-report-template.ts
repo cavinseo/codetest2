@@ -20,7 +20,12 @@ export function hasProductOverviewSource(overview: ProductOverview): boolean {
         .some(key => Object.hasOwn(overview, key));
 }
 
-function createReportWriter(blocks: FinalReportBlock[], images: CapturedWorksheetImage[], excluded: readonly ReportWorksheetId[]) {
+export interface ReportTemplateOptions {
+    /** 멘티가 멘토 의견 없이 직접 만드는 보고서는 빈 멘토 분석 자리를 남기지 않는다. */
+    omitEmptyMentorAnalysis?: boolean;
+}
+
+function createReportWriter(blocks: FinalReportBlock[], images: CapturedWorksheetImage[], excluded: readonly ReportWorksheetId[], options: ReportTemplateOptions = {}) {
     const has = (id: ReportWorksheetId) => includesReportWorksheet(excluded, id);
     const addHeading = (text: string, level: 1 | 2 = 2) => blocks.push({ kind: 'heading', text, level });
     const addParagraph = (text: string, tone?: 'analysis' | 'notice' | 'caption') => blocks.push({ kind: 'paragraph', text, ...(tone ? { tone } : {}) });
@@ -30,6 +35,8 @@ function createReportWriter(blocks: FinalReportBlock[], images: CapturedWorkshee
         blocks.push({ kind: 'dataTable', title, headers, rows: rows.map(row => row.map(cell => String(cell ?? ''))), ...(columnWidths ? { columnWidths } : {}), ...(mergeColumns ? { mergeColumns } : {}) });
     };
     const addMentorAnalysis = (ws: string, text?: string, hasInput = true) => {
+        // 멘토 의견이 없으면 없는 것으로 보고 제목·안내 문구 없이 워크시트 내용만 싣는다.
+        if (options.omitEmptyMentorAnalysis && !text?.trim()) return;
         addParagraph(`${ws} 멘토 분석(보고)`, 'analysis');
         addParagraph(text?.trim() ? text : hasInput ? '저장된 멘토 분석(보고)이 없습니다.' : '현재 멘토 분석(보고) 입력란이 없어 저장된 분석이 없습니다.', text?.trim() ? undefined : 'notice');
     };
@@ -223,11 +230,11 @@ function appendAssetAndFundingPlans(writer: ReportWriter, worksheets: FinalRepor
     writer.blocks.push(buildFundingSourceReportTable(worksheets));
 }
 
-export function buildReportTemplate(overview: FinalReportOverviewInput, worksheets: FinalReportWorksheetData, freeInput: FinalReportFreeInput, images: CapturedWorksheetImage[], analysis: WorksheetAnalysis, excluded: readonly ReportWorksheetId[] = []): FinalReportBlock[] {
+export function buildReportTemplate(overview: FinalReportOverviewInput, worksheets: FinalReportWorksheetData, freeInput: FinalReportFreeInput, images: CapturedWorksheetImage[], analysis: WorksheetAnalysis, excluded: readonly ReportWorksheetId[] = [], options: ReportTemplateOptions = {}): FinalReportBlock[] {
     worksheets = orderReportWorksheetData(worksheets);
     const blocks: FinalReportBlock[] = [{ kind: 'cover', title: 'KS-QFD 활용 제품개선보고서', projectName: overview.projectName,
         companyName: displayValue(overview.companyName), coachName: overview.coachName?.trim() || '미배정', outputDate: overview.generatedAt }];
-    const writer = createReportWriter(blocks, images, excluded);
+    const writer = createReportWriter(blocks, images, excluded, options);
     appendProductOverview(writer, overview, worksheets, freeInput);
     appendProductDiagnosis(writer, worksheets, analysis);
     appendQfdAnalysis(writer, worksheets);

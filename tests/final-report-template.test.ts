@@ -110,3 +110,21 @@ it('개요의 관련이미지 세 장을 순서대로 보고서에 넣고 기존
     const cleared = buildFinalReportModel({ ...overview, relatedImages: [], productImageDataUrl: 'legacy-image' }, empty, EMPTY_REPORT_FREE_INPUT, []);
     expect(cleared.blocks.some(block => block.kind === 'image')).toBe(false);
 });
+
+it('멘티 직접 생성본은 멘토 의견이 없으면 그 자리를 빼고 있는 의견만 싣는다', () => {
+    const analysis = { spec: { analysis: '저장된 WS-2 의견' }, 'funding-plan': { analysis: ' \n ' } };
+    const texts = (omitEmptyMentorAnalysis: boolean) => buildFinalReportModel(overview, empty, EMPTY_REPORT_FREE_INPUT, [], analysis, [], { omitEmptyMentorAnalysis })
+        .blocks.flatMap(block => block.kind === 'paragraph' ? [block.text] : []);
+    const self = texts(true);
+    expect(self).toContain('WS-2 멘토 분석(보고)');
+    expect(self).toContain('저장된 WS-2 의견');
+    expect(self.filter(text => text.includes('멘토 분석(보고)'))).toEqual(['WS-2 멘토 분석(보고)']);
+    expect(self.some(text => text.includes('멘토 분석(보고)이 없') || text.includes('저장된 분석이 없'))).toBe(false);
+    // 멘토 초안은 작성할 자리를 알 수 있도록 기존 안내를 유지한다.
+    const mentor = texts(false);
+    expect(mentor).toContain('WS-15 멘토 분석(보고)');
+    expect(mentor).toContain('저장된 멘토 분석(보고)이 없습니다.');
+    expect(mentor).toContain('현재 멘토 분석(보고) 입력란이 없어 저장된 분석이 없습니다.');
+    expect(buildFinalReportModel(overview, empty, EMPTY_REPORT_FREE_INPUT, [], analysis).blocks).toEqual(
+        buildFinalReportModel(overview, empty, EMPTY_REPORT_FREE_INPUT, [], analysis, [], { omitEmptyMentorAnalysis: false }).blocks);
+});

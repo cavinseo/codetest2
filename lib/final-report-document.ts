@@ -1,6 +1,6 @@
 // 원본 워크시트의 열 의미를 보존하여 렌더러가 저장소 구조를 몰라도 문서를 만들게 한다.
 import { kanoSurveyFileNameStem } from './kano-survey-document';
-import { buildReportTemplate } from './final-report-template';
+import { buildReportTemplate, type ReportTemplateOptions } from './final-report-template';
 import { A4_PORTRAIT_BODY, A4_LANDSCAPE_BODY, fitImageToBody, shouldUseLandscape } from './report-image-fit';
 import type { ProductOverview } from './product-overview';
 import type { WorksheetAnalysis } from './mentor-worksheet-analysis';
@@ -165,7 +165,8 @@ export function buildFinalReportModel(
     images: CapturedWorksheetImage[],
     analysis: WorksheetAnalysis = {},
     excludedWorksheets: readonly ReportWorksheetId[] = [],
+    options: ReportTemplateOptions = {},
 ): FinalReportModel {
     return { title: REPORT_TITLE, fileName: finalReportFileName(overview.projectName),
-        blocks: buildReportTemplate(overview, worksheets, freeInput, images, analysis, excludedWorksheets) };
+        blocks: buildReportTemplate(overview, worksheets, freeInput, images, analysis, excludedWorksheets, options) };
 }
