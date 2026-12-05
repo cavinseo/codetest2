@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { randomBytes } from 'crypto';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
@@ -11,6 +10,7 @@ import { errorCodeOf, toErrorResponse } from '@/lib/api-error';
 import { sendMail } from '@/lib/email';
 import { escapeHtml } from '@/lib/html-escape';
 import { buildTempPasswordEmail } from '@/lib/temp-password-email';
+import { generateTempPassword } from '@/lib/temp-password';
 import { memberProfileSchemaFor } from '@/lib/member-profile';
 import { describeMenteeDeletion, parseDeletionReason } from '@/lib/account-deletion';
 import { isTransferConflictError, ProjectTransferError } from '@/lib/project-transfer';
@@ -259,17 +259,6 @@ const createUserSchema = z.object({
     profile: z.record(z.unknown()),
 });
 
-/** 사람이 옮겨 적을 임시 비밀번호. 헷갈리는 글자를 빼고 14자를 만든다. */
-function generateTempPassword(): string {
-    const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
-    const bytes = randomBytes(12);
-    let out = '';
-    for (let i = 0; i < 12; i++) out += alphabet[bytes[i] % alphabet.length];
-    // lib/password-policy.ts 는 최소 길이만 요구한다(복잡도 규칙 없음). 필수는
-    // 아니지만 숫자와 기호를 하나씩 덧붙여 둔다.
-    return `${out}7!`;
-}
-
 export async function POST(request: NextRequest) {
     const adminResult = await requireAdmin(request);
     if (adminResult instanceof NextResponse) return adminResult;
@@ -381,10 +370,10 @@ export async function POST(request: NextRequest) {
         log.info('계정 생성', { userId: created.id, role, emailSent });
 
         // 메일이 안 가면 임시 비밀번호는 해시로만 남아 관리자도 다시 알아낼 수 없다.
-        // 재발송·재설정 엔드포인트가 없으므로 계정을 다시 만들어야 한다고 명확히 알린다.
+        // 회원 목록의 '임시 비밀번호 재발송'으로 새 비밀번호를 보내면 된다고 알린다.
         const message = emailSent
             ? undefined
-            : '계정은 생성되었지만 임시 비밀번호 메일 발송에 실패했습니다. 이 계정을 삭제하고 다시 만들어 주세요.';
+            : '계정은 생성되었지만 임시 비밀번호 메일 발송에 실패했습니다. 회원 목록에서 ‘임시 비밀번호 재발송’을 눌러 다시 보내 주세요.';
 
         // 평문 비밀번호는 응답에 담지 않는다. 본인 메일로만 간다.
         return NextResponse.json({

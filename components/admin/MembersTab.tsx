@@ -90,6 +90,29 @@ export default function MembersTab({
     const [assignError, setAssignError] = useState('');
     const [creationBusy, setCreationBusy] = useState<Record<string, boolean>>({});
     const [creationMessage, setCreationMessage] = useState('');
+    const [passwordBusy, setPasswordBusy] = useState<Record<string, boolean>>({});
+    const [passwordMessage, setPasswordMessage] = useState('');
+
+    // 관리자는 회원 비밀번호를 알 수 없으므로, 새 임시 비밀번호를 서버가 만들어 본인 메일로만 보낸다.
+    const resendTempPassword = async (member: User) => {
+        const label = member.name || member.email;
+        if (!window.confirm(`${label} 계정에 새 임시 비밀번호를 만들어 ${member.email}로 보내시겠습니까?
+
+`
+            + '기존 비밀번호는 더 이상 쓸 수 없고, 로그인 중인 기기는 모두 로그아웃됩니다. 회원은 첫 로그인 때 비밀번호를 바꿔야 합니다.')) return;
+        setPasswordBusy(prev => ({ ...prev, [member.id]: true }));
+        setPasswordMessage('');
+        try {
+            const response = await fetch(`/api/admin/users/${encodeURIComponent(member.id)}/temp-password`, { method: 'POST' });
+            await readJsonOrThrow(response, '임시 비밀번호 재발송에 실패했습니다.');
+            setPasswordMessage(`${label} 계정에 새 임시 비밀번호를 보냈습니다.`);
+            onReload();
+        } catch (error) {
+            setPasswordMessage(error instanceof Error ? error.message : '임시 비밀번호 재발송에 실패했습니다.');
+        } finally {
+            setPasswordBusy(prev => ({ ...prev, [member.id]: false }));
+        }
+    };
 
     const setMentorProjectCreation = async (member: User) => {
         setCreationBusy(prev => ({ ...prev, [member.id]: true }));
@@ -244,6 +267,7 @@ export default function MembersTab({
             </div>
 
             {creationMessage && <p role="status" className="text-sm text-primary-400">{creationMessage}</p>}
+            {passwordMessage && <p role="status" className="text-sm text-primary-400">{passwordMessage}</p>}
             {assignError && (
                 <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
                     {assignError}
@@ -437,6 +461,17 @@ export default function MembersTab({
                                                     id={`admin-extend-access-${m.id}`}
                                                 >
                                                     {DEFAULT_ACCESS_DURATION_DAYS}일 연장
+                                                </button>
+                                            )}
+                                            {!m.isAdmin && m.role !== 'ADMIN' && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => void resendTempPassword(m)}
+                                                    disabled={passwordBusy[m.id]}
+                                                    className="text-xs px-3 py-1.5 rounded-lg bg-white/[0.04] border border-white/[0.08] text-gray-300 hover:bg-white/[0.08] transition-colors disabled:opacity-50"
+                                                    id={`admin-resend-temp-password-${m.id}`}
+                                                >
+                                                    {passwordBusy[m.id] ? '보내는 중...' : '임시 비밀번호 재발송'}
                                                 </button>
                                             )}
                                             <button

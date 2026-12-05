@@ -403,7 +403,7 @@ describe('계정 생성', () => {
         expect(body.emailSent).toBe(false);
         // 임시 비밀번호는 해시로만 남고 재발송 수단도 없으니, 계정을 다시
         // 만들어야 한다는 것까지 응답이 알려줘야 한다.
-        expect(body.message).toContain('삭제하고 다시 만들어');
+        expect(body.message).toContain('임시 비밀번호 재발송');
     });
 
     it('관리자가 아니면 계정 생성 경로에 들어가지 못한다', async () => {

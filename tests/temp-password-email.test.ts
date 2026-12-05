@@ -36,4 +36,30 @@ describe('buildTempPasswordEmail', () => {
 
         expect(injected.html).toContain('a&lt;b&amp;c');
     });
+
+    it('계정 생성 메일은 생성 문구만 담고 재발급 안내는 넣지 않는다', () => {
+        for (const mail of [buildTempPasswordEmail(params), buildTempPasswordEmail({ ...params, kind: 'created' })]) {
+            expect(mail.subject).toBe('[KS-QFD] 멘토 계정이 생성되었습니다');
+            expect(mail.html).toContain('>KS-QFD 계정 생성</h1>');
+            expect(mail.html).toContain('멘토 계정이 만들어졌습니다</p>');
+            expect(mail.html).not.toContain('재발급');
+            expect(mail.html).not.toContain('로그아웃');
+            expect(mail.html).not.toContain('관리자에게 알려');
+            // 재발급 안내 자리는 비어 있어야 한다 — 목록이 곧바로 첫 로그인 안내로 시작하고 전달 금지 안내로 끝난다.
+            expect(mail.html).toMatch(/padding-left: 18px;">\s*<li>첫 로그인 때/);
+            expect(mail.html).toMatch(/전달하지 마세요\.<\/li>\s*<\/ul>/);
+        }
+    });
+
+    it('재발송 메일은 재발급 사실·기존 세션 종료·신고 경로를 알린다', () => {
+        const { subject, html } = buildTempPasswordEmail({ ...params, kind: 'reset' });
+
+        expect(subject).toBe('[KS-QFD] 멘토 계정의 임시 비밀번호가 재발급되었습니다');
+        expect(html).toContain('>KS-QFD 임시 비밀번호 재발급</h1>');
+        expect(html).toContain('멘토 계정의 비밀번호를 관리자가 초기화했습니다</p>');
+        expect(html).toContain('<li>이전 비밀번호는 더 이상 쓸 수 없고, 로그인 중이던 기기는 모두 로그아웃되었습니다.</li><li>첫 로그인 때');
+        expect(html).toContain('전달하지 마세요.</li><li>직접 요청하지 않았다면 관리자에게 알려 주세요.</li>');
+        expect(html).not.toContain('계정이 만들어졌습니다');
+        expect(html).toContain('Abc123!xyz');
+    });
 });
