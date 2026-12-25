@@ -74,7 +74,7 @@ describe('GET /api/projects/[id]/kano/survey-document', () => {
         });
         await call();
         expect(findProject).toHaveBeenCalledWith(expect.objectContaining({ select: { name: true, kanoSurveyIntroduction: true } }));
-        expect(renderedModels[0].introduction).toContain('안녕하세요. 「센서」 기술을 활용하여 다양한 「농기계」제품을 개발하고 있는 「팜테크」 대표 「홍길동」입니다. 본 설문은 자사에서 제공하는 「자동 관수」에 대하여');
+        expect(renderedModels[0].introduction).toContain('안녕하세요. 「센서」 역량을 활용하여 다양한 「농기계」제품을 개발하고 있는 「팜테크」 대표 「홍길동」입니다. 본 설문은 자사에서 제공하는 「자동 관수」에 대하여');
     });
 
     it('저장된 소개문이 형식에 맞지 않으면 빈칸 양식으로 낸다', async () => {

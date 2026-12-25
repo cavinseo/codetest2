@@ -18,7 +18,7 @@ export const EMPTY_KANO_INTRODUCTION: KanoSurveyIntroduction = {
 
 export const KANO_INTRODUCTION_FIELDS = [
     { key: 'technology', label: '기술명', prefix: '(제품/서비스 소개) 안녕하세요. ', blank: '　　　　　　　' },
-    { key: 'productType', label: '제품 종류', prefix: ' 기술을 활용하여 다양한 ', blank: '　　　　' },
+    { key: 'productType', label: '제품 종류', prefix: ' 역량을 활용하여 다양한 ', blank: '　　　　' },
     { key: 'companyName', label: '회사명', prefix: '제품을 개발하고 있는 ', blank: '　　　　' },
     { key: 'representativeName', label: '대표자명', prefix: ' 대표 ', blank: '　　　　' },
     { key: 'offering', label: '조사 대상 제품/서비스', prefix: '입니다. 본 설문은 자사에서 제공하는 ', blank: '　　　　' },

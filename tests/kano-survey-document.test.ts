@@ -64,7 +64,7 @@ describe('buildKanoSurveyDocumentModel', () => {
         const model = buildKanoSurveyDocumentModel(REQS, {
             technology: '센서', productType: '농기계', companyName: '팜테크', representativeName: '홍길동', offering: '자동 관수',
         });
-        expect(model.introduction).toContain('「센서」 기술을 활용하여 다양한 「농기계」제품을 개발하고 있는 「팜테크」 대표 「홍길동」입니다.');
+        expect(model.introduction).toContain('「센서」 역량을 활용하여 다양한 「농기계」제품을 개발하고 있는 「팜테크」 대표 「홍길동」입니다.');
         expect(model.introduction).not.toBe(KANO_SURVEY_INTRODUCTION);
     });
 
@@ -77,7 +77,7 @@ describe('buildKanoSurveyDocumentModel', () => {
         // 실제로 stryker 가 contains 에 안 걸린 조각 3개(43·45·46행)를 "" 로 바꿔도
         // 살아남았다(2026-09-04, 94.34%). 그래서 전문을 그대로 단언한다.
         expect(KANO_SURVEY_INTRODUCTION).toBe(
-            '(제품/서비스 소개) 안녕하세요. 「　　　　　　　」 기술을 활용하여 다양한 「　　　　」제품을 '
+            '(제품/서비스 소개) 안녕하세요. 「　　　　　　　」 역량을 활용하여 다양한 「　　　　」제품을 '
             + '개발하고 있는 「　　　　」 대표 「　　　　」입니다. 본 설문은 자사에서 제공하는 「　　　　」에 '
             + '대하여, 소비자의 의견을 수렴하여 좀 더 나은 서비스를 만드는데 필요한 기초 자료를 얻는 것에 '
             + '목적이 있습니다. 귀하께서 응답하시는 내용은 정답이 없으며, 오직 제품 레벨 업을 위한 용도로만 '

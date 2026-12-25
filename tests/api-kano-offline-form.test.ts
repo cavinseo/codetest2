@@ -52,7 +52,7 @@ describe('GET /api/projects/[id]/kano/offline-form', () => {
     it('저장한 소개문을 HTML과 편집용 데이터에 반영한다', async () => {
         findProject.mockResolvedValue({ name: '스마트팜', kanoSurveyIntroduction: introduction });
         const response = await call();
-        expect(await response.text()).toContain('「유로 성형」 기술을 활용하여 다양한 「금속분리판」제품을');
+        expect(await response.text()).toContain('「유로 성형」 역량을 활용하여 다양한 「금속분리판」제품을');
         const preview = await GET(new NextRequest(`http://localhost/api/projects/${PROJECT_ID}/kano/offline-form?format=json`), params);
         expect(await preview.json()).toMatchObject({ introduction, canEdit: true, projectName: '스마트팜' });
     });

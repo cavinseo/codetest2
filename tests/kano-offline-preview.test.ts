@@ -66,7 +66,7 @@ it('설문 질문 구성 맨 앞에서 다섯 빈칸을 입력하면 완성 문�
     const card = [...container.querySelectorAll('.card')].find(item => item.textContent?.includes('설문 질문 구성'))!;
     expect(card.querySelector('fieldset legend')?.textContent).toBe('설문지 소개문');
     for (const [key, value] of Object.entries(values)) await fill(key, value);
-    expect(container.querySelector('[data-testid="kano-intro-preview"]')!.textContent).toContain('「성형 기술」 기술을 활용하여 다양한 「분리판」제품을');
+    expect(container.querySelector('[data-testid="kano-intro-preview"]')!.textContent).toContain('「성형 기술」 역량을 활용하여 다양한 「분리판」제품을');
     await click('질문 저장');
     expect(introPatches()).toEqual([[endpoint, expect.objectContaining({ body: JSON.stringify({ introduction: values }) })]]);
     expect(saved).toEqual(values);
@@ -105,7 +105,7 @@ it('양식 확인은 저장된 소개문으로 완성된 양식을 입력 칸 �
     saved = { ...values };
     await act(async () => { root.render(createElement(KanoOfflineFormPreview, { projectId: 'project', onClose })); });
     const html = container.querySelector('iframe')!.srcdoc;
-    expect(html).toContain('「성형 기술」 기술을 활용하여 다양한 「분리판」제품을');
+    expect(html).toContain('「성형 기술」 역량을 활용하여 다양한 「분리판」제품을');
     expect(html).not.toContain('kano-intro-');
     expect(container.querySelectorAll('input')).toHaveLength(0);
     expect(container.querySelector('a')?.getAttribute('href')).toBe(endpoint);
